@@ -146,7 +146,7 @@ internal fun PlayerScreen(
             ActivityResultContracts.RequestPermission(),
         ) {}
     // The pager composes this page while News is showing, so composition alone is no reason
-    // to ask. Wait until the page is current and something is actually playing; a paused
+    // to ask. Wait until the page is current and playback was requested or is running; a paused
     // station that is only buffering does not count.
     var notificationPermissionAsked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isActive, playerState.isPlaying) {
