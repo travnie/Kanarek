@@ -382,51 +382,46 @@ internal fun ReaderScreen(
     ) { padding ->
         when (navigation.route) {
             ReaderRoute.READER -> {
-                Column(
+                ReaderListPane(
+                    items = shown,
+                    loading = loading,
+                    filters = filters,
+                    sourceOptions = emptyList(),
+                    articleState = scopedArticleState,
+                    onFiltersChange = { updated ->
+                        filters =
+                            if (
+                                updated.filter == ArticleListFilter.ALL &&
+                                filters.sources.isNotEmpty() &&
+                                updated.query == filters.query &&
+                                updated.sources == filters.sources
+                            ) {
+                                updated.copy(sources = emptySet())
+                            } else {
+                                updated
+                            }
+                    },
+                    onOpenArticle = { item ->
+                        scope.launch { articleStateStore.markRead(item) }
+                        navigation = navigation.openArticle(item)
+                    },
+                    onToggleSaved = { item ->
+                        toggleSaved(item, fetchIfMissing = true)
+                    },
+                    onHide = { item ->
+                        scope.launch { articleStateStore.hide(item) }
+                    },
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .padding(padding),
-                ) {
-                    ReaderSubscriptionBar(
-                        selectedTitle = selectedSubscription?.title,
-                        onOpen = { showSourcePicker = true },
-                    )
-                    ReaderListPane(
-                        items = shown,
-                        loading = loading,
-                        filters = filters,
-                        sourceOptions = emptyList(),
-                        articleState = scopedArticleState,
-                        onFiltersChange = { updated ->
-                            filters =
-                                if (
-                                    updated.filter == ArticleListFilter.ALL &&
-                                    filters.sources.isNotEmpty() &&
-                                    updated.query == filters.query &&
-                                    updated.sources == filters.sources
-                                ) {
-                                    updated.copy(sources = emptySet())
-                                } else {
-                                    updated
-                                }
-                        },
-                        onOpenArticle = { item ->
-                            scope.launch { articleStateStore.markRead(item) }
-                            navigation = navigation.openArticle(item)
-                        },
-                        onToggleSaved = { item ->
-                            toggleSaved(item, fetchIfMissing = true)
-                        },
-                        onHide = { item ->
-                            scope.launch { articleStateStore.hide(item) }
-                        },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                    )
-                }
+                    header = {
+                        ReaderSubscriptionBar(
+                            selectedTitle = selectedSubscription?.title,
+                            onOpen = { showSourcePicker = true },
+                        )
+                    },
+                )
             }
 
             ReaderRoute.ARTICLE -> {
