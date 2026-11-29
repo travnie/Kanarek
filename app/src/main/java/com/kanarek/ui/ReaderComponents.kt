@@ -202,8 +202,9 @@ internal fun ReaderListPane(
     val listState = key(items.isEmpty()) { rememberLazyListState() }
     remember(compactHeight, listState) {
         Snapshot.withoutReadObservation {
-            // At the very top, stay there so the controls are visible rather than just above.
-            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) {
+            // While the first item is in view, go to the very top: the controls stay visible, and
+            // the offset of one layout's first item is not carried over to the other's.
+            if (listState.firstVisibleItemIndex == 0) {
                 listState.requestScrollToItem(0)
             }
         }
