@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -50,6 +51,8 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -158,8 +162,18 @@ internal fun ReaderListPane(
     onToggleSaved: (NewsItem) -> Unit,
     onHide: (NewsItem) -> Unit,
     modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {},
 ) {
-    Column(modifier = modifier) {
+    // On a short window (phone in landscape) pinned controls would leave the list a sliver, so
+    // there they scroll away with the articles.
+    val compactHeight = LocalConfiguration.current.screenHeightDp < COMPACT_HEIGHT_DP
+    val showLoading =
+        loading &&
+            items.isEmpty() &&
+            filters.filter != ArticleListFilter.SAVED &&
+            !filters.hasSearchFilters
+    val controls: @Composable () -> Unit = {
+        header()
         ArticleFilterControls(
             selected = filters.filter,
             onSelected = { onFiltersChange(filters.copy(filter = it)) },
@@ -170,6 +184,63 @@ internal fun ReaderListPane(
             onToggleSource = { onFiltersChange(filters.toggleSource(it)) },
             onClearSources = { onFiltersChange(filters.copy(sources = emptySet())) },
         )
+    }
+    val card: @Composable (NewsItem) -> Unit = { item ->
+        SwipeArticleCard(
+            item = item,
+            isRead = articleState.isRead(item),
+            isSaved = articleState.isSaved(item),
+            hasOfflineArticle = articleState.offlineArticle(item) != null,
+            onClick = { onOpenArticle(item) },
+            onToggleSaved = { onToggleSaved(item) },
+            onHide = { onHide(item) },
+        )
+    }
+
+    // Shared by both layouts: rotating moves the controls in or out of the list, and the keyed
+    // items keep the same article in view. A list that empties or refills starts at the top.
+    val listState = key(items.isEmpty()) { rememberLazyListState() }
+    remember(compactHeight, listState) {
+        Snapshot.withoutReadObservation {
+            // While the first item is in view, go to the very top: the controls stay visible, and
+            // the offset of one layout's first item is not carried over to the other's.
+            if (listState.firstVisibleItemIndex == 0) {
+                listState.requestScrollToItem(0)
+            }
+        }
+        compactHeight
+    }
+
+    if (compactHeight) {
+        LazyColumn(
+            modifier = modifier,
+            state = listState,
+            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item(key = "reader-controls") {
+                Column { controls() }
+            }
+            if (showLoading || items.isEmpty()) {
+                item(key = "reader-status") {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        ReaderListStatus(showLoading, filters, onFiltersChange)
+                    }
+                }
+            } else {
+                items(
+                    items = items,
+                    key = { ArticleStates.id(it) },
+                ) { item ->
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) { card(item) }
+                }
+            }
+        }
+        return
+    }
+
+    Column(modifier = modifier) {
+        controls()
         Box(
             modifier =
                 Modifier
@@ -177,70 +248,68 @@ internal fun ReaderListPane(
                     .weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            when {
-                loading &&
-                    items.isEmpty() &&
-                    filters.filter != ArticleListFilter.SAVED &&
-                    !filters.hasSearchFilters -> {
-                    CircularProgressIndicator()
-                }
-
-                items.isEmpty() -> {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(
-                            if (filters.hasSearchFilters) {
-                                stringResource(R.string.reader_empty_search)
-                            } else {
-                                stringResource(
-                                    when (filters.filter) {
-                                        ArticleListFilter.ALL -> R.string.reader_empty
-                                        ArticleListFilter.UNREAD -> R.string.reader_empty_unread
-                                        ArticleListFilter.SAVED -> R.string.reader_empty_saved
-                                    },
-                                )
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        if (filters.hasSearchFilters) {
-                            OutlinedButton(
-                                onClick = {
-                                    onFiltersChange(
-                                        filters.copy(query = "", sources = emptySet()),
-                                    )
-                                },
-                            ) {
-                                Text(stringResource(R.string.clear))
-                            }
-                        }
+            if (showLoading || items.isEmpty()) {
+                ReaderListStatus(showLoading, filters, onFiltersChange)
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(
+                        items = items,
+                        key = { ArticleStates.id(it) },
+                    ) { item ->
+                        card(item)
                     }
                 }
+            }
+        }
+    }
+}
 
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(
-                            items = items,
-                            key = { ArticleStates.id(it) },
-                        ) { item ->
-                            SwipeArticleCard(
-                                item = item,
-                                isRead = articleState.isRead(item),
-                                isSaved = articleState.isSaved(item),
-                                hasOfflineArticle = articleState.offlineArticle(item) != null,
-                                onClick = { onOpenArticle(item) },
-                                onToggleSaved = { onToggleSaved(item) },
-                                onHide = { onHide(item) },
-                            )
-                        }
-                    }
-                }
+private const val COMPACT_HEIGHT_DP = 480
+
+/** Spinner or empty-list message shown instead of articles. */
+@Composable
+private fun ReaderListStatus(
+    showLoading: Boolean,
+    filters: ReaderFilterState,
+    onFiltersChange: (ReaderFilterState) -> Unit,
+) {
+    if (showLoading) {
+        CircularProgressIndicator(modifier = Modifier.padding(24.dp))
+        return
+    }
+    Column(
+        modifier = Modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            if (filters.hasSearchFilters) {
+                stringResource(R.string.reader_empty_search)
+            } else {
+                stringResource(
+                    when (filters.filter) {
+                        ArticleListFilter.ALL -> R.string.reader_empty
+                        ArticleListFilter.UNREAD -> R.string.reader_empty_unread
+                        ArticleListFilter.SAVED -> R.string.reader_empty_saved
+                    },
+                )
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (filters.hasSearchFilters) {
+            OutlinedButton(
+                onClick = {
+                    onFiltersChange(
+                        filters.copy(query = "", sources = emptySet()),
+                    )
+                },
+            ) {
+                Text(stringResource(R.string.clear))
             }
         }
     }
