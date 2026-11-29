@@ -303,7 +303,12 @@ private fun HomeShell(
                             isActive = pagerState.currentPage == HomeActivity.PAGE_READER,
                             onMenu = openMenu,
                         )
-                    HomeActivity.PAGE_PLAYER -> PlayerScreen(settings = settings, onMenu = openMenu)
+                    HomeActivity.PAGE_PLAYER ->
+                        PlayerScreen(
+                            settings = settings,
+                            isActive = pagerState.currentPage == HomeActivity.PAGE_PLAYER,
+                            onMenu = openMenu,
+                        )
                     HomeActivity.PAGE_TOOLS ->
                         ToolsScreen(
                             onMenu = openMenu,

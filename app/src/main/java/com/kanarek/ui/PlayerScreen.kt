@@ -51,6 +51,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PlayerScreen(
     settings: SettingsStore,
+    isActive: Boolean,
     onMenu: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -144,13 +145,20 @@ internal fun PlayerScreen(
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
         ) {}
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= 33 &&
+    // The pager composes this page while News is showing, so composition alone is no reason
+    // to ask. Wait until the page is current and something is actually playing.
+    var notificationPermissionAsked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isActive, playbackActive) {
+        if (isActive &&
+            playbackActive &&
+            !notificationPermissionAsked &&
+            Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
         ) {
+            notificationPermissionAsked = true
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
