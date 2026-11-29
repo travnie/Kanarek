@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Single upstream pin. Generated assets never edited in Kanarek.
-readonly source_commit="c1eca0ebb18f1ccb273ef2f15c3ff1ae14ca7fa5"
+readonly source_commit="17a2aa836ecb7099081ceb35377b8652b75773f3"
 readonly destination="app/src/main/assets/benches"
 # Reproducible portable outputs independently verified on two CI runs.
 # Updating the source pin requires reviewing all three generated hashes.
@@ -26,13 +26,16 @@ git -C "$scratch/source" checkout -q --detach FETCH_HEAD
     npm run "build:$bench"
   done
 )
+mismatch=0
 for bench in codebench docbench streambench; do
   asset="$scratch/source/benches/$bench/public/portable.html"
   test -s "$asset"
   actual_sha256="$(sha256sum "$asset" | cut -d ' ' -f1)"
   if [[ "$actual_sha256" != "${expected_sha256[$bench]}" ]]; then
+    # Report every mismatch before failing, so a pin update needs one run to see all digests.
     echo "Unexpected $bench portable.html digest: $actual_sha256" >&2
-    exit 1
+    mismatch=1
+    continue
   fi
   mkdir -p "$destination/$bench"
   cp "$asset" "$destination/$bench/portable.html"
@@ -41,6 +44,7 @@ for bench in codebench docbench streambench; do
   printf '%s\n' "$source_commit" > "$destination/$bench/SOURCE_COMMIT"
   sha256sum "$destination/$bench/portable.html"
 done
+((mismatch == 0)) || exit 1
 node .github/scripts/check-docbench-ingress.mjs "$scratch/source/benches/docbench/public/file-store.mjs" < "$destination/docbench/portable.html"
 (
   cd "$destination"
