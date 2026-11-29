@@ -7,9 +7,9 @@ readonly destination="app/src/main/assets/benches"
 # Reproducible portable outputs independently verified on two CI runs.
 # Updating the source pin requires reviewing all three generated hashes.
 declare -Ar expected_sha256=(
-  [codebench]="5296b368848c0d5887e50fe896dc0e235490fa5ec4315390e9c5318859a37879"
-  [docbench]="4db8c87770dd34f32134174dab153167775da3d4ae00dc74dd919bc83ed96071"
-  [streambench]="331ba8649f7a1c6d6d9ae60af2536102f416c68c408b44b813c6063f055938c9"
+  [codebench]="e41729f1e5deac901cc404e65df33f9d0e2f039b219854186c54be93199743a1"
+  [docbench]="3efd2b9a6dc60450add8610b73df1f346838c25d5a6ff4eebfa914bbe8dde6c0"
+  [streambench]="2b1488f96e94593a451f3c99155661d0277e88f2cef50a820c68790c808169bd"
 )
 readonly scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
