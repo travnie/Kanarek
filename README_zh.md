@@ -62,7 +62,7 @@ Kanarek 在一个原生 Android 应用中整合三类工具：
 - **Docbench：** 编辑、转换和导出支持的文档与文本文件。
 - **Streambench：** 检查播放列表、XMLTV 和流诊断，不替代 Kanarek 的播放器或电台库。
 - CI 发布/预览 APK 内置三个固定版本的便携 Bench，通过隔离的 HTTPS 风格 WebView 资源源加载；也可选择托管模式。
-- 通过 Android 的打开方式/分享流程导入支持的文件，使用系统文档选择器导出。导入受限且只读，不覆盖原文件。
+- 通过 Android 的打开方式/分享流程导入支持的文件，内置模式支持通过系统文档选择器导出。导入受限且只读，不覆盖原文件。
 
 离线支持仅适用于内置工具，不包括远程流、在线提供商或托管模式。[工具集成](docs/TOOLS_INTEGRATION.md)。
 
@@ -110,11 +110,10 @@ gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 ./gradlew testPlayDebugUnitTest
 ```
 
-本地 APK 内置离线 Benches 需要 Node 24、git、Bash 4+ 和 `sha256sum`。构建前准备固定版本的资源：
+本地 APK 内置离线 Benches 需要 Node 24、git、Bash 4+ 和 `sha256sum`。构建前准备固定版本的资源： (`npm`)
 
 ```bash
-bash .github/scripts/stage-benches.sh
-./gradlew assembleDebug
+bash .github/scripts/stage-benches.sh && ./gradlew assembleDebug
 ```
 
 ## [许可证](LICENSE)

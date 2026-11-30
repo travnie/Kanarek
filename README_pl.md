@@ -62,7 +62,7 @@ Opcjonalny Cloudflare Worker przyspiesza pobieranie i dodaje funkcje sieciowe. N
 - **Docbench:** edycja, konwersja i eksport obsługiwanych dokumentów i tekstów.
 - **Streambench:** analiza playlist, XMLTV i diagnostyka streamów bez zastępowania odtwarzacza ani bazy stacji Kanarka.
 - Trzy przypięte przenośne buildy w APK z CI (release/preview), izolowane pochodzenie WebView i opcjonalny tryb hostowany.
-- Otwieranie plików przez systemowe Otwórz za pomocą/Udostępnij i eksport przez selektor dokumentów. Import ograniczony, tylko do odczytu; oryginał bez zmian.
+- Otwieranie plików przez systemowe Otwórz za pomocą/Udostępnij i, w trybie wbudowanym, eksport przez selektor dokumentów. Import ograniczony, tylko do odczytu; oryginał bez zmian.
 
 Offline dotyczy narzędzi w APK, nie zdalnych streamów, dostawców online ani trybu hostowanego. [Integracja narzędzi](docs/TOOLS_INTEGRATION.md).
 
@@ -111,11 +111,10 @@ gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 ./gradlew testPlayDebugUnitTest
 ```
 
-Lokalny APK z offline Benches: Node 24, git, Bash 4+ i `sha256sum`. Przygotuj przypięte zasoby przed kompilacją:
+Lokalny APK z offline Benches: Node 24, git, Bash 4+ i `sha256sum`. Przygotuj przypięte zasoby przed kompilacją: (`npm`)
 
 ```bash
-bash .github/scripts/stage-benches.sh
-./gradlew assembleDebug
+bash .github/scripts/stage-benches.sh && ./gradlew assembleDebug
 ```
 
 ## [Licencja](LICENSE)
