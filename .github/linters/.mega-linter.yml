@@ -7,7 +7,7 @@ GITHUB_STATUS_REPORTER: false
 LINTER_RULES_PATH: ".github/linters"
 LLM_ADVISOR_ENABLED: true
 LLM_PROVIDER: google
-LLM_MODEL_NAME: gemini-3.8-flash
+LLM_MODEL_NAME: gemini-3.5-flash-lite
 
 ENABLE_LINTERS:
   - ACTION_ACTIONLINT
