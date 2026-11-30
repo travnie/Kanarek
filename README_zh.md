@@ -110,7 +110,7 @@ gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 ./gradlew testPlayDebugUnitTest
 ```
 
-本地 APK 内置离线 Benches 需要 Node 24、git、Bash 4+ 和 `sha256sum`。构建前准备固定版本的资源： (`npm`)
+本地 APK 内置离线 Benches 需要 Node 24（含 npm）、git、Bash 4+ 和 `sha256sum`。构建前准备固定版本的资源：
 
 ```bash
 bash .github/scripts/stage-benches.sh && ./gradlew assembleDebug
