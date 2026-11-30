@@ -5,9 +5,21 @@ APPLY_FIXES: all
 GITHUB_COMMENT_REPORTER: true
 GITHUB_STATUS_REPORTER: false
 LINTER_RULES_PATH: ".github/linters"
-LLM_ADVISOR_ENABLED: true
-LLM_PROVIDER: google
-LLM_MODEL_NAME: gemini-3.5-flash-lite
+LLM_ADVISOR_ENABLED: false
+LLM_PROVIDER: orcarouter
+LLM_MODEL_NAME: deepseek/deepseek-v4.1-flash-free
+LLM_ADVISOR_LEVEL: ERROR
+# Allowlist ordinary lint diagnostics only; never send security scanner output.
+LLM_ADVISOR_ENABLE_LINTERS:
+  - ACTION_ACTIONLINT
+  - JSON_JSONLINT
+  - JSON_PRETTIER
+  - JSON_V8R
+  - MARKDOWN_MARKDOWNLINT
+  - XML_XMLLINT
+  - YAML_PRETTIER
+  - YAML_V8R
+  - YAML_YAMLLINT
 
 ENABLE_LINTERS:
   - ACTION_ACTIONLINT
