@@ -10,19 +10,21 @@
 
 **Android 新闻阅读器与桌面小组件，同时提供后台广播/IPTV 播放。**
 
-[![android CI](https://img.shields.io/github/actions/workflow/status/travnie/kanarek/android-ci.yml?label=android%20CI&logo=android&logoColor=111&color=FFC107&style=flat-square)](https://github.com/travnie/kanarek/actions/workflows/android-ci.yml)
-[![worker CI](https://img.shields.io/github/actions/workflow/status/travnie/kanarek/worker-ci.yml?label=worker%20CI&logo=cloudflare&logoColor=111&color=FFC107&style=flat-square)](https://github.com/travnie/kanarek/actions/workflows/worker-ci.yml)
+[![android CI](https://img.shields.io/github/actions/workflow/status/travnie/kanarek/android-ci.yml?label=android%20CI&logo=android&logoColor=white&style=flat-square)](https://github.com/travnie/kanarek/actions/workflows/android-ci.yml)
+[![worker CI](https://img.shields.io/github/actions/workflow/status/travnie/kanarek/worker-ci.yml?label=worker%20CI&logo=cloudflare&logoColor=white&style=flat-square)](https://github.com/travnie/kanarek/actions/workflows/worker-ci.yml)
 [![last commit](https://img.shields.io/github/last-commit/travnie/kanarek?color=FFC107&logo=git&logoColor=111&style=flat-square)](https://github.com/travnie/kanarek/commits/main)
-[![license](https://img.shields.io/github/license/travnie/kanarek?color=FFC107&style=flat-square)](LICENSE)<br>
-![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Cloudflare Worker](https://img.shields.io/badge/Worker-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white)<br>
-<a href="https://deepwiki.com/travnie/kanarek"><img src="https://deepwiki.com/badge.svg" alt="DeepWiki"></a>
+[![license](https://img.shields.io/github/license/travnie/kanarek?color=FFC107&logo=opensourceinitiative&logoColor=white&style=flat-square)](https://spdx.org/licenses/MIT)<br>
+[![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/) [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/) ![Gradle](https://img.shields.io/badge/Gradle-02303A?logo=gradle&logoColor=fff&style=flat-square) [![Cloudflare Worker](https://img.shields.io/badge/Worker-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white)](https://developers.cloudflare.com/workers/)<br>
+![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/travnie/Kanarek?utm_source=oss&utm_medium=github&utm_campaign=travnie%2FKanarek&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit) <a href="https://app.codacy.com/gh/travnie/Kanarek/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade"><img src="https://app.codacy.com/project/badge/Grade/32aa79f901a14045af03f40a17cf4466"/></a> <a href="https://app.deepsource.com/gh/travnie/Kanarek/" target="_blank"><img alt="DeepSource" title="DeepSource" src="https://app.deepsource.com/gh/travnie/Kanarek.svg/?label=active+issues&show_trend=false&token=8KVyvyxKXZg5RWk7YMq4BDdk"/></a>  
+<a href="https://deepwiki.com/travnie/Kanarek"><img src="https://img.shields.io/badge/travnie-%2FKanarek-blue.svg?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAyCAYAAAAnWDnqAAAAAXNSR0IArs4c6QAAA05JREFUaEPtmUtyEzEQhtWTQyQLHNak2AB7ZnyXZMEjXMGeK/AIi+QuHrMnbChYY7MIh8g01fJoopFb0uhhEqqcbWTp06/uv1saEDv4O3n3dV60RfP947Mm9/SQc0ICFQgzfc4CYZoTPAswgSJCCUJUnAAoRHOAUOcATwbmVLWdGoH//PB8mnKqScAhsD0kYP3j/Yt5LPQe2KvcXmGvRHcDnpxfL2zOYJ1mFwrryWTz0advv1Ut4CJgf5uhDuDj5eUcAUoahrdY/56ebRWeraTjMt/00Sh3UDtjgHtQNHwcRGOC98BJEAEymycmYcWwOprTgcB6VZ5JK5TAJ+fXGLBm3FDAmn6oPPjR4rKCAoJCal2eAiQp2x0vxTPB3ALO2CRkwmDy5WohzBDwSEFKRwPbknEggCPB/imwrycgxX2NzoMCHhPkDwqYMr9tRcP5qNrMZHkVnOjRMWwLCcr8ohBVb1OMjxLwGCvjTikrsBOiA6fNyCrm8V1rP93iVPpwaE+gO0SsWmPiXB+jikdf6SizrT5qKasx5j8ABbHpFTx+vFXp9EnYQmLx02h1QTTrl6eDqxLnGjporxl3NL3agEvXdT0WmEost648sQOYAeJS9Q7bfUVoMGnjo4AZdUMQku50McDcMWcBPvr0SzbTAFDfvJqwLzgxwATnCgnp4wDl6Aa+Ax283gghmj+vj7feE2KBBRMW3FzOpLOADl0Isb5587h/U4gGvkt5v60Z1VLG8BhYjbzRwyQZemwAd6cCR5/XFWLYZRIMpX39AR0tjaGGiGzLVyhse5C9RKC6ai42ppWPKiBagOvaYk8lO7DajerabOZP46Lby5wKjw1HCRx7p9sVMOWGzb/vA1hwiWc6jm3MvQDTogQkiqIhJV0nBQBTU+3okKCFDy9WwferkHjtxib7t3xIUQtHxnIwtx4mpg26/HfwVNVDb4oI9RHmx5WGelRVlrtiw43zboCLaxv46AZeB3IlTkwouebTr1y2NjSpHz68WNFjHvupy3q8TFn3Hos2IAk4Ju5dCo8B3wP7VPr/FGaKiG+T+v+TQqIrOqMTL1VdWV1DdmcbO8KXBz6esmYWYKPwDL5b5FA1a0hwapHiom0r/cKaoqr+27/XcrS5UwSMbQAAAABJRU5ErkJggg==" alt="DeepWiki"></a> <a href="https://doi.org/10.5281/zenodo.22022840"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.22022840.svg" alt="DOI"></a>
 
 </div>
 
-Kanarek 把两类工具放进一个原生应用：
+Kanarek 在一个原生 Android 应用中整合三类工具：
 
-- RSS/Atom 阅读器，以及可自动轮播的主屏新闻小组件；
-- 后台网络广播与 IPTV 播放器，并带有独立的播放控制小组件。
+- **新闻：** RSS/Atom 阅读器、离线文章、通知与轮播小组件。
+- **广播与电视：** 后台播放、播放列表、Cast 与播放器小组件。
+- **工具：** Codebench、Docbench 和 Streambench，用于二维码、文档及播放列表；CI 构建的 APK 内置离线 Web 工具。
 
 可选的 Cloudflare Worker 能加速抓取并提供额外网络功能，但并非必需。普通 RSS/Atom 源可以直接在设备上解析。
 
@@ -38,6 +40,12 @@ Kanarek 把两类工具放进一个原生应用：
 - 可选的新文章通知与静默时段；
 - 单个来源暂时故障时，仍保留最后一次成功获取的内容。
 
+### 阅读器数据与恢复
+
+- 存储页面显示 feed 与图片缓存大小，支持手动清理；
+- 每篇文章的已读、隐藏、收藏记录及可选离线内容；
+- 可移植备份与恢复阅读设置、订阅源、电台和收藏文章（不含已读与隐藏记录）。
+
 ### 广播与 IPTV
 
 - 基于 Media3/ExoPlayer 的后台播放，并接入系统媒体控制；
@@ -47,6 +55,16 @@ Kanarek 把两类工具放进一个原生应用：
 - 缺失频道 logo 时使用 iptv-org 与 favicon 回退；
 - 支持播放列表提供的 `User-Agent` 和 `Referer`；
 - `play` flavor 支持 Google Cast，`foss` flavor 不依赖 Google 服务。
+
+### 工具与 Benches
+
+- **Codebench：** 创建和扫描二维码/条码，支持快捷设置扫描磁贴，执行外部操作前确认。
+- **Docbench：** 编辑、转换和导出支持的文档与文本文件。
+- **Streambench：** 检查播放列表、XMLTV 和流诊断，不替代 Kanarek 的播放器或电台库。
+- CI 发布/预览 APK 内置三个固定版本的便携 Bench，通过隔离的 HTTPS 风格 WebView 资源源加载；也可选择托管模式。
+- 通过 Android 的打开方式/分享流程导入支持的文件，使用系统文档选择器导出。导入受限且只读，不覆盖原文件。
+
+离线支持仅适用于内置工具，不包括远程流、在线提供商或托管模式。[工具集成](docs/TOOLS_INTEGRATION.md)。
 
 ## 安装
 
@@ -60,15 +78,17 @@ Kanarek 把两类工具放进一个原生应用：
 ## 快速开始
 
 1. 安装你需要的 APK flavor。
-2. 打开 Kanarek，选择 **News** 或 **Radio & TV**。
+2. 打开 Kanarek，选择 **News**、**Radio & TV** 或 **Tools**。
 3. 添加 RSS/Atom 来源，或导入 OPML。
 4. 手动添加电台、搜索广播目录，或导入 M3U/M3U8 播放列表。
-5. 长按 Android 主屏，打开 **Widgets**，添加任一 Kanarek 小组件。
+5. 打开 Tools 或将支持的文件分享给 Kanarek；添加快捷设置扫描磁贴。
+6. 长按 Android 主屏，打开 **Widgets**，添加任一 Kanarek 小组件。
 
 Backend URL 可以留空：普通 feed 刷新仍在设备本地完成，而 feed 发现、电台搜索和 logo 查询可以使用 Kanarek 内置的默认服务。只有在希望把普通 feed 刷新转发到自己的 Worker，或需要简洁阅读器提取、同步状态等运营方控制功能时，才需要设置自己的 Worker URL。
 
 ## 文档
 
+- [工具、Benches 与文件分享](docs/TOOLS_INTEGRATION.md)
 - [架构](docs/ARCHITECTURE.md)
 - [构建、测试与 CI](docs/DEVELOPMENT.md)
 - [Cloudflare Worker 与 API](docs/WORKER.md)
@@ -88,6 +108,13 @@ gradle --version | grep -F "Gradle $GRADLE_VERSION" >/dev/null || { echo "Use Gr
 gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 ./gradlew assembleDebug
 ./gradlew testPlayDebugUnitTest
+```
+
+本地 APK 内置离线 Benches 需要 Node 24、git、Bash 4+ 和 `sha256sum`。构建前准备固定版本的资源：
+
+```bash
+bash .github/scripts/stage-benches.sh
+./gradlew assembleDebug
 ```
 
 ## [许可证](LICENSE)
