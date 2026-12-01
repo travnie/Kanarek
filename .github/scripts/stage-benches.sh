@@ -9,7 +9,7 @@ readonly destination="app/src/main/assets/benches"
 declare -Ar expected_sha256=(
   [codebench]="e41729f1e5deac901cc404e65df33f9d0e2f039b219854186c54be93199743a1"
   [docbench]="de55e91d2ea4d4fab52470713150ef308cfcef82882d7de5fcb95e954586c1e4"
-  [streambench]="2185839084513374edc1d2f40fee03fb8faba508390eb9d4af004acf2a8b4da3"
+  [streambench]="a3ef0a6bca2ad5a7fd10244c29f5b810606e527f5cab3f00b4344fb9b6b5db93"
 )
 readonly scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
