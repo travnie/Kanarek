@@ -287,6 +287,7 @@ internal fun PlayerStationContent(
     favoriteIds: Set<String>,
     service: PlayerService?,
     videoSize: VideoSize,
+    videoFailed: Boolean,
     fullscreen: Boolean,
     onFullscreenChange: (Boolean) -> Unit,
     onFilterChange: (StationFilter) -> Unit,
@@ -320,6 +321,7 @@ internal fun PlayerStationContent(
                 VideoArea(
                     service = service,
                     videoSize = videoSize,
+                    videoFailed = videoFailed,
                     onExpand = { onFullscreenChange(true) },
                     onTogglePlayback = { service?.togglePlayPause() },
                 )
@@ -329,6 +331,7 @@ internal fun PlayerStationContent(
             FullscreenVideo(
                 service = service,
                 videoSize = videoSize,
+                videoFailed = videoFailed,
                 onTogglePlayback = { service?.togglePlayPause() },
                 onCollapse = { onFullscreenChange(false) },
             )
@@ -582,6 +585,7 @@ private fun VideoSurface(
 private fun VideoArea(
     service: PlayerService?,
     videoSize: VideoSize,
+    videoFailed: Boolean,
     onExpand: () -> Unit,
     onTogglePlayback: () -> Unit,
 ) {
@@ -602,6 +606,9 @@ private fun VideoArea(
                     .fillMaxHeight()
                     .aspectRatio(ratio),
         )
+        if (videoFailed) {
+            VideoShutter(Modifier.matchParentSize())
+        }
         IconButton(
             onClick = onExpand,
             modifier = Modifier.align(Alignment.BottomEnd),
@@ -613,6 +620,16 @@ private fun VideoArea(
             )
         }
     }
+}
+
+/**
+ * The SurfaceView keeps showing the last decoded frame after playback fails, which reads as if the
+ * failed station were playing. Cover it instead of removing it: detaching the surface from a live
+ * codec is what [PlayerService.releaseVideoSurfaceForHandoff] has to guard against.
+ */
+@Composable
+private fun VideoShutter(modifier: Modifier) {
+    Box(modifier = modifier.background(Color.Black))
 }
 
 @Composable
@@ -630,6 +647,7 @@ private fun VideoPlaceholder(videoSize: VideoSize) {
 private fun FullscreenVideo(
     service: PlayerService?,
     videoSize: VideoSize,
+    videoFailed: Boolean,
     onCollapse: () -> Unit,
     onTogglePlayback: () -> Unit,
 ) {
@@ -674,6 +692,9 @@ private fun FullscreenVideo(
                         .fillMaxWidth()
                         .aspectRatio(videoAspectRatio(videoSize)),
             )
+            if (videoFailed) {
+                VideoShutter(Modifier.matchParentSize())
+            }
             IconButton(
                 onClick = onCollapse,
                 modifier =

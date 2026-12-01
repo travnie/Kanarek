@@ -341,6 +341,7 @@ internal fun PlayerScreen(
             favoriteIds = favoriteStationIds,
             service = bound,
             videoSize = videoSize,
+            videoFailed = playerState.failure != null,
             fullscreen = fullscreen,
             onFullscreenChange = {
                 // Release the old surface before Compose swaps VideoArea/FullscreenVideo -
