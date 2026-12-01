@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Single upstream pin. Generated assets never edited in Kanarek.
-readonly source_commit="22c1d4ef2e7ff30f42ea7ba65ea704e7d1d8344b"
+readonly source_commit="786a0f89a4509da5d04a22bc78887c747b0110b1"
 readonly destination="app/src/main/assets/benches"
 # Reproducible portable outputs independently verified on two CI runs.
 # Updating the source pin requires reviewing all three generated hashes.
