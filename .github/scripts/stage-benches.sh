@@ -8,8 +8,8 @@ readonly destination="app/src/main/assets/benches"
 # Updating the source pin requires reviewing all three generated hashes.
 declare -Ar expected_sha256=(
   [codebench]="e41729f1e5deac901cc404e65df33f9d0e2f039b219854186c54be93199743a1"
-  [docbench]="3efd2b9a6dc60450add8610b73df1f346838c25d5a6ff4eebfa914bbe8dde6c0"
-  [streambench]="2b1488f96e94593a451f3c99155661d0277e88f2cef50a820c68790c808169bd"
+  [docbench]="de55e91d2ea4d4fab52470713150ef308cfcef82882d7de5fcb95e954586c1e4"
+  [streambench]="2185839084513374edc1d2f40fee03fb8faba508390eb9d4af004acf2a8b4da3"
 )
 readonly scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
