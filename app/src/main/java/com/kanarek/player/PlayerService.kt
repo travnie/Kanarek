@@ -106,6 +106,11 @@ class PlayerService : MediaSessionService() {
     private val _videoSize = MutableStateFlow(VideoSize())
     val videoSize: StateFlow<VideoSize> = _videoSize.asStateFlow()
 
+    // True from a playback error until a new frame is rendered. Clearing the error is not enough:
+    // retry and station changes reset it while the surface still holds the old frame.
+    private val _videoFrameStale = MutableStateFlow(false)
+    val videoFrameStale: StateFlow<Boolean> = _videoFrameStale.asStateFlow()
+
     /** Per-URL HTTP headers (User-Agent/Referer) for streams that need spoofed headers to pass
      *  geo/hotlink checks — keyed by [Station.streamUrl], repopulated on every [setPlaylistInternal]
      *  and read back by the [ResolvingDataSource] wired into the player in [onCreate]. Media3's
@@ -225,6 +230,10 @@ class PlayerService : MediaSessionService() {
 
                 override fun onPlayerError(error: PlaybackException) {
                     handlePlayerError(error)
+                }
+
+                override fun onRenderedFirstFrame() {
+                    _videoFrameStale.value = false
                 }
 
                 override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
@@ -474,6 +483,7 @@ class PlayerService : MediaSessionService() {
         stabilityJob?.cancel()
         stabilityJob = null
         stabilityGeneration++
+        _videoFrameStale.value = true
         val kind = PlayerFailures.classify(error.errorCode)
         val transition = failureMachine.onError(kind, findHttpStatus(error))
         val failure = transition.failure

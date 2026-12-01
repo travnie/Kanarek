@@ -287,7 +287,7 @@ internal fun PlayerStationContent(
     favoriteIds: Set<String>,
     service: PlayerService?,
     videoSize: VideoSize,
-    videoFailed: Boolean,
+    videoFrameStale: Boolean,
     fullscreen: Boolean,
     onFullscreenChange: (Boolean) -> Unit,
     onFilterChange: (StationFilter) -> Unit,
@@ -321,7 +321,7 @@ internal fun PlayerStationContent(
                 VideoArea(
                     service = service,
                     videoSize = videoSize,
-                    videoFailed = videoFailed,
+                    videoFrameStale = videoFrameStale,
                     onExpand = { onFullscreenChange(true) },
                     onTogglePlayback = { service?.togglePlayPause() },
                 )
@@ -331,7 +331,7 @@ internal fun PlayerStationContent(
             FullscreenVideo(
                 service = service,
                 videoSize = videoSize,
-                videoFailed = videoFailed,
+                videoFrameStale = videoFrameStale,
                 onTogglePlayback = { service?.togglePlayPause() },
                 onCollapse = { onFullscreenChange(false) },
             )
@@ -585,7 +585,7 @@ private fun VideoSurface(
 private fun VideoArea(
     service: PlayerService?,
     videoSize: VideoSize,
-    videoFailed: Boolean,
+    videoFrameStale: Boolean,
     onExpand: () -> Unit,
     onTogglePlayback: () -> Unit,
 ) {
@@ -606,7 +606,7 @@ private fun VideoArea(
                     .fillMaxHeight()
                     .aspectRatio(ratio),
         )
-        if (videoFailed) {
+        if (videoFrameStale) {
             VideoShutter(Modifier.matchParentSize())
         }
         IconButton(
@@ -624,7 +624,7 @@ private fun VideoArea(
 
 /**
  * The SurfaceView keeps showing the last decoded frame after playback fails, which reads as if the
- * failed station were playing. Cover it instead of removing it: detaching the surface from a live
+ * failed station were playing. Stays up until a new frame is rendered. Cover it instead of removing it: detaching the surface from a live
  * codec is what [PlayerService.releaseVideoSurfaceForHandoff] has to guard against.
  */
 @Composable
@@ -647,7 +647,7 @@ private fun VideoPlaceholder(videoSize: VideoSize) {
 private fun FullscreenVideo(
     service: PlayerService?,
     videoSize: VideoSize,
-    videoFailed: Boolean,
+    videoFrameStale: Boolean,
     onCollapse: () -> Unit,
     onTogglePlayback: () -> Unit,
 ) {
@@ -692,7 +692,7 @@ private fun FullscreenVideo(
                         .fillMaxWidth()
                         .aspectRatio(videoAspectRatio(videoSize)),
             )
-            if (videoFailed) {
+            if (videoFrameStale) {
                 VideoShutter(Modifier.matchParentSize())
             }
             IconButton(
