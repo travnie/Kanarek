@@ -87,8 +87,12 @@ internal fun PlayerScreen(
     }
 
     var videoSize by remember { mutableStateOf(VideoSize()) }
+    var videoFrameStale by remember { mutableStateOf(false) }
     LaunchedEffect(bound) {
         bound?.videoSize?.collect { videoSize = it }
+    }
+    LaunchedEffect(bound) {
+        bound?.videoFrameStale?.collect { videoFrameStale = it }
     }
 
     var wakeLeaseGeneration by remember { mutableIntStateOf(0) }
@@ -341,6 +345,7 @@ internal fun PlayerScreen(
             favoriteIds = favoriteStationIds,
             service = bound,
             videoSize = videoSize,
+            videoFrameStale = videoFrameStale,
             fullscreen = fullscreen,
             onFullscreenChange = {
                 // Release the old surface before Compose swaps VideoArea/FullscreenVideo -
