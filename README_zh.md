@@ -124,7 +124,7 @@ bash .github/scripts/stage-benches.sh && ./gradlew assembleDebug
 ## 💬 抽屉里的引语
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝He who controls others may be powerful, but he who has mastered himself is mightier still. — Lao Tzu❞</i>
+<i>❝In 2012, the founder of McAfee Antivirus, John McAfee was asked if he personally uses McAfee anti-virus, he replied by saying “I take it off,” and that “It’s too annoying.”❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
