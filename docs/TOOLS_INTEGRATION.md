@@ -42,7 +42,7 @@ with Docbench Files offered only in online mode while the pinned offline version
 is still the legacy editor. A separate online option makes the upload boundary
 explicit when choosing an otherwise bundled Docbench.
 
-The native WebView bridge is deliberately constrained: `KanarekExport` is bundled-main-frame-only; Codebench's `KanarekScan` accepts its bundled or exact hosted origin. No general-purpose JS interface for unrelated websites, broad filesystem permissions or unbounded downloads. The bundled path follows AndroidX's `WebViewAssetLoader` HTTPS-origin model.
+The native WebView bridge is deliberately constrained: `KanarekExport` is bundled-main-frame-only; Codebench's `KanarekScan` accepts its bundled or exact hosted origin. JavaScript enabled only for pinned Bench destinations. Direct file/content URL loading disabled; picker results restricted to content URIs. No general-purpose JS interface, broad filesystem permissions or unbounded downloads. The bundled path follows AndroidX's `WebViewAssetLoader` HTTPS-origin model.
 
 ## Constraints and follow-up validation
 
@@ -55,4 +55,4 @@ The native WebView bridge is deliberately constrained: `KanarekExport` is bundle
 - A shortcut/widget for opening Tools or documents, and richer cross-Bench handoffs, are future work; not advertised as shipped features.
 - CI's `kanarek-preview-apk` artifact is `com.kanarek.preview` and can be installed beside the signed release. The ordinary `kanarek-debug-apk` cannot update a differently signed release.
 
-Relevant code: `HomeActivity.kt`, `ToolsScreen.kt`, `OfflineBenches.kt`, `IncomingBenchFile.kt`, `BenchExports.kt`, `ScanTileService.kt` and `.github/scripts/stage-benches.sh`. See [Architecture](ARCHITECTURE.md) and [Development](DEVELOPMENT.md).
+Relevant code: `HomeActivity.kt`, `ToolsScreen.kt`, `BenchWebView.kt`, `OfflineBenches.kt`, `IncomingBenchFile.kt`, `BenchExports.kt`, `ScanTileService.kt` and `.github/scripts/stage-benches.sh`. See [Architecture](ARCHITECTURE.md) and [Development](DEVELOPMENT.md).
