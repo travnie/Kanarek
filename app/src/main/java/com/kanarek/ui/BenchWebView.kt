@@ -163,7 +163,7 @@ private class BenchDelivery {
     }
 }
 
-private class BenchExportState(tokenState: MutableState<String?>) {
+internal class BenchExportState(tokenState: MutableState<String?>) {
     private var pendingToken by tokenState
     private var staging by mutableStateOf(false)
     var failed by mutableStateOf(false)
@@ -175,12 +175,9 @@ private class BenchExportState(tokenState: MutableState<String?>) {
         val token = pendingToken
         pendingToken = null
         val uri = result.data?.data
-        if (result.resultCode != Activity.RESULT_OK) {
+        if (result.resultCode != Activity.RESULT_OK || uri == null || token == null) {
             if (token != null) scope.launch(Dispatchers.IO) { BenchExportStore.discard(context, token) }
-            return
-        }
-        if (uri == null || token == null) {
-            failed = true
+            if (result.resultCode == Activity.RESULT_OK) failed = true
             return
         }
         scope.launch {
@@ -370,18 +367,19 @@ private class BenchChromeState {
     }
 }
 
-internal fun WebView.configureBenchSettings(page: BenchPage) {
-    // First-party scripts only; navigation and native bridge origins stay restricted.
-    // codeql[java/android/websettings-javascript-enabled]
+internal fun createBenchWebView(context: Context, page: BenchPage): WebView {
+    val view = WebView(context)
+    val settings = view.settings
+    // Disable direct file/content access before attaching clients or loading pages.
+    settings.allowContentAccess = false
+    settings.allowFileAccess = false
     settings.javaScriptEnabled = page.trusts(page.url)
     settings.javaScriptCanOpenWindowsAutomatically = false
     settings.domStorageEnabled = true
-    settings.allowFileAccess = false
-    // File chooser uploads are user-selected; never load content:// URLs as pages/resources.
-    settings.allowContentAccess = false
     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
     settings.mediaPlaybackRequiresUserGesture = true
-    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+    CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
+    return view
 }
 
 private fun WebView.installExportBridge(page: BenchPage, receive: (String) -> Unit) {
@@ -565,9 +563,8 @@ internal fun BenchWebView(
         }
     }
     val webView = remember(page) {
-        WebView(context).apply {
-            require(page.trusts(page.url)) { "Untrusted Bench destination" }
-            configureBenchSettings(page)
+        require(page.trusts(page.url)) { "Untrusted Bench destination" }
+        createBenchWebView(context, page).apply {
             installExportBridge(page) { data ->
                 if (page === currentPage) export.receive(context, scope, data) { exportPicker.launch(it) }
             }

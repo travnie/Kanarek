@@ -12,12 +12,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BenchFailuresTest {
+    private val failed = "failed"
+    private val large = "large"
+
     @Test fun importKeepsSizeErrorAndRecoversProviderFailures() {
-        assertEquals("large", benchImportErrorMessage(
-            BenchImportException(BenchImportException.Reason.TOO_LARGE), "failed", "large",
+        assertEquals(large, benchImportErrorMessage(
+            BenchImportException(BenchImportException.Reason.TOO_LARGE), failed, large,
         ))
         for (error in listOf(IOException(), SecurityException(), NullPointerException(), UnsupportedOperationException())) {
-            assertEquals("failed", benchImportErrorMessage(error, "failed", "large"))
+            assertEquals(failed, benchImportErrorMessage(error, failed, large))
         }
     }
 
@@ -31,7 +34,7 @@ class BenchFailuresTest {
     @Test fun cancellationAndFatalErrorsPropagate() {
         val cancelled = CancellationException("cancelled")
         assertSame(cancelled, assertThrows(CancellationException::class.java) {
-            benchImportErrorMessage(cancelled, "failed", "large")
+            benchImportErrorMessage(cancelled, failed, large)
         })
         assertEquals(cancelled.message, assertThrows(CancellationException::class.java) {
             runBlocking { attemptExport { throw cancelled } }
