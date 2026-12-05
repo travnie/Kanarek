@@ -55,4 +55,4 @@ The native WebView bridge is deliberately constrained: `KanarekExport` is bundle
 - A shortcut/widget for opening Tools or documents, and richer cross-Bench handoffs, are future work; not advertised as shipped features.
 - CI's `kanarek-preview-apk` artifact is `com.kanarek.preview` and can be installed beside the signed release. The ordinary `kanarek-debug-apk` cannot update a differently signed release.
 
-Relevant code: `HomeActivity.kt`, `ToolsScreen.kt`, `OfflineBenches.kt`, `IncomingBenchFile.kt`, `BenchExports.kt`, `ScanTileService.kt` and `.github/scripts/stage-benches.sh`. See [Architecture](ARCHITECTURE.md) and [Development](DEVELOPMENT.md).
+Relevant code: `HomeActivity.kt`, `ToolsScreen.kt`, `BenchWebView.kt`, `OfflineBenches.kt`, `IncomingBenchFile.kt`, `BenchExports.kt`, `ScanTileService.kt` and `.github/scripts/stage-benches.sh`. See [Architecture](ARCHITECTURE.md) and [Development](DEVELOPMENT.md).

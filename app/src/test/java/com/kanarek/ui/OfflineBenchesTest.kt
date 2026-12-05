@@ -40,6 +40,30 @@ class OfflineBenchesTest {
         }
     }
 
+    @Test fun hostedPageTrustPinsHttpsOrigin() {
+        for (bench in Bench.entries) {
+            val page = BenchPage(bench, false, bench.url, null)
+            assertEquals("https://${bench.kind.slug}.travny.workers.dev", bench.url)
+            assertTrue(page.trusts(bench.url + "/"))
+            assertTrue(page.trusts(bench.url + ":443/#editor"))
+            assertFalse(page.trusts(bench.url + ":444/"))
+            assertFalse(page.trusts(bench.url + ".evil.test/"))
+            assertFalse(page.trusts(bench.url.replace("https:", "http:")))
+            assertFalse(page.trusts("https://${bench.kind.slug}.trfny.com/"))
+            assertFalse(page.trusts(null as String?))
+        }
+    }
+
+    @Test fun offlinePageTrustPinsPortableAsset() {
+        for (bench in Bench.entries) {
+            val page = BenchPage(bench, true, OfflineBenches.url(bench.kind), null)
+            assertTrue(page.trusts(OfflineBenches.url(bench.kind) + "#editor"))
+            assertFalse(page.trusts(OfflineBenches.url(bench.kind) + "?q=1"))
+            assertFalse(page.trusts(bench.url))
+            assertFalse(page.trusts(OfflineBenches.origin(bench.kind) + "/other.html"))
+        }
+    }
+
     @Test fun eachBenchHasSeparateStorageOrigin() {
         assertFalse(OfflineBenches.origin(BenchKind.CODE) == OfflineBenches.origin(BenchKind.DOC))
         assertFalse(OfflineBenches.origin(BenchKind.DOC) == OfflineBenches.origin(BenchKind.STREAM))
