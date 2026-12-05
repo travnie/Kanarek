@@ -367,9 +367,8 @@ private class BenchChromeState {
     }
 }
 
-internal fun createBenchWebView(context: Context, page: BenchPage): WebView {
-    val view = WebView(context)
-    val settings = view.settings
+internal fun WebView.configureBenchSettings(page: BenchPage) {
+    val settings = this.settings
     // Disable direct file/content access before attaching clients or loading pages.
     settings.allowContentAccess = false
     settings.allowFileAccess = false
@@ -378,8 +377,7 @@ internal fun createBenchWebView(context: Context, page: BenchPage): WebView {
     settings.domStorageEnabled = true
     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
     settings.mediaPlaybackRequiresUserGesture = true
-    CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
-    return view
+    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
 }
 
 private fun WebView.installExportBridge(page: BenchPage, receive: (String) -> Unit) {
@@ -565,23 +563,26 @@ internal fun BenchWebView(
     }
     val webView = remember(page) {
         require(page.trusts(page.url)) { "Untrusted Bench destination" }
-        createBenchWebView(context, page).apply {
-            installExportBridge(page) { data ->
-                if (page === currentPage) export.receive(context, scope, data) { exportPicker.launch(it) }
-            }
-            installScanBridge(page) { if (page === currentPage) currentScan(it) }
-            webViewClient = BenchNavigationClient(
-                context, page,
-                { if (page === currentPage) currentHostedLoaded() },
-                { if (page === currentPage) currentHostedFailed() },
-                onScanReady, onFileReady,
-            )
-            webChromeClient = BenchChromeClient(
-                context, page, chrome, { filePicker.launch(it) }, { cameraPermission.launch(it) }, onFileReady,
-            )
-            loadUrl(page.url)
+        val view = WebView(context)
+        view.configureBenchSettings(page)
+        view.installExportBridge(page) { data ->
+            if (page === currentPage) export.receive(context, scope, data) { exportPicker.launch(it) }
         }
+        view.installScanBridge(page) { if (page === currentPage) currentScan(it) }
+        view.webViewClient = BenchNavigationClient(
+            context, page,
+            { if (page === currentPage) currentHostedLoaded() },
+            { if (page === currentPage) currentHostedFailed() },
+            onScanReady, onFileReady,
+        )
+        view.webChromeClient = BenchChromeClient(
+            context, page, chrome, { filePicker.launch(it) }, { cameraPermission.launch(it) }, onFileReady,
+        )
+        view.loadUrl(page.url)
+        view
     }
+    // Keep content access disabled on the retained Compose instance, too.
+    webView.settings.allowContentAccess = false
 
     BackHandler { if (webView.canGoBack()) webView.goBack() else onExit() }
     LaunchedEffect(pendingScanRequest, webView) { onScanReady(webView) }

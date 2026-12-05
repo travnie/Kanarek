@@ -61,6 +61,15 @@ internal fun hostedLoadAfterImport(hosted: Boolean, sameHostedPage: Boolean, loa
 internal fun shouldUseHostedInternet(hasInternet: Boolean, validated: Boolean): Boolean =
     hasInternet && validated
 
+internal fun shouldSelectScanBench(isCode: Boolean, hosted: Boolean, bundled: Boolean): Boolean =
+    !isCode || (hosted && bundled)
+
+internal fun hostedFailureNotice(bundled: Boolean, hadImport: Boolean): Int? = when {
+    hadImport -> null
+    bundled -> R.string.tools_online_load_failed
+    else -> R.string.tools_hosted_only_load_failed
+}
+
 private fun hasHostedConnection(capabilities: NetworkCapabilities?): Boolean =
     shouldUseHostedInternet(
         capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
@@ -125,6 +134,13 @@ private class ToolsActions(
         state.selectedKey = bench.name
     }
 
+    fun selectScanBench() {
+        val bundled = OfflineBenches.isBundled(context, BenchKind.CODE)
+        if (shouldSelectScanBench(state.selected == Bench.CODE, state.useHosted, bundled)) {
+            selectBench(Bench.CODE)
+        }
+    }
+
     fun exit() {
         state.importJob?.cancel()
         state.importJob = null
@@ -158,10 +174,7 @@ private class ToolsActions(
         state.hostedLoading = false
         val bundled = state.selected?.let { OfflineBenches.isBundled(context, it.kind) } == true
         state.useHosted = !bundled
-        if (!hadImport) {
-            state.modeNotice = if (bundled) R.string.tools_online_load_failed
-                else R.string.tools_hosted_only_load_failed
-        }
+        state.modeNotice = hostedFailureNotice(bundled, hadImport)
     }
 
     fun requestModeSwitch() {
@@ -320,7 +333,7 @@ private fun ToolsEffects(
         if (pendingScanRequest > 0 && inboundFile == null &&
             state.processingFileId == null && state.preparedFile == null
         ) {
-            if (state.selected != Bench.CODE || state.useHosted) actions.selectBench(Bench.CODE)
+            actions.selectScanBench()
         }
     }
 }

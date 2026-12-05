@@ -1,6 +1,7 @@
 package com.kanarek.ui
 
 import android.net.Uri
+import android.webkit.WebView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -58,9 +59,11 @@ class OfflineBenchesTest {
     @Test fun untrustedDestinationCannotEnableScripts() {
         val page = BenchPage(Bench.CODE, false, "https://evil.test/", null)
         val context = RuntimeEnvironment.getApplication()
-        val untrusted = createBenchWebView(context, page)
-        val trusted = createBenchWebView(context, BenchPage(Bench.CODE, false, Bench.CODE.url, null))
+        val untrusted = WebView(context)
+        val trusted = WebView(context)
         try {
+            untrusted.configureBenchSettings(page)
+            trusted.configureBenchSettings(BenchPage(Bench.CODE, false, Bench.CODE.url, null))
             assertFalse(untrusted.settings.javaScriptEnabled)
             assertTrue(trusted.settings.javaScriptEnabled)
             for (view in listOf(untrusted, trusted)) {
