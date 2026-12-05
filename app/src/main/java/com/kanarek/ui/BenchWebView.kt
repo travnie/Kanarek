@@ -161,22 +161,17 @@ private class BenchDelivery {
 }
 
 private suspend fun attemptExport(block: suspend () -> Unit): Boolean =
-    try {
-        block()
-        true
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: IOException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    } catch (_: IllegalArgumentException) {
-        false
-    } catch (_: IllegalStateException) {
-        false
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
+    runCatching { block() }.fold(
+        onSuccess = { true },
+        onFailure = { error ->
+            when (error) {
+                is CancellationException -> throw error
+                is IOException, is SecurityException, is IllegalArgumentException,
+                is IllegalStateException, is ActivityNotFoundException -> false
+                else -> throw error
+            }
+        },
+    )
 
 private class BenchExportState(tokenState: MutableState<String?>) {
     private var pendingToken by tokenState
@@ -472,10 +467,10 @@ private class BenchNavigationClient(
     override fun onPageFinished(view: WebView?, url: String?) {
         if (!page.trusts(url)) return
         if (!page.offline && !mainFrameFailed) onHostedLoaded()
-        if (needsFallbackScript() && page.supportsExport()) view?.evaluateJavascript(benchExportJavaScript, null)
+        if (page.supportsExport() && needsFallbackScript()) view?.evaluateJavascript(benchExportJavaScript, null)
         onScanReady(view)
         onFileReady(view)
-        if (needsFallbackScript() && page.supportsScan()) view?.evaluateJavascript(codeScanObserver, null)
+        if (page.supportsScan() && needsFallbackScript()) view?.evaluateJavascript(codeScanObserver, null)
     }
 
     private fun needsFallbackScript(): Boolean =

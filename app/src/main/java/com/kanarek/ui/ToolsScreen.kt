@@ -103,7 +103,7 @@ private class ToolsState(selectedState: MutableState<String?>, hostedState: Muta
     var pendingModeFile by mutableStateOf<ModeFile?>(null)
     var scanned by mutableStateOf<ScanPayload?>(null)
 
-    val selected: Bench? get() = Bench.entries.firstOrNull { it.name == selectedKey }
+    val selected get() = Bench.entries.firstOrNull { it.name == selectedKey }
 }
 
 private class ToolsActions(
@@ -210,27 +210,29 @@ private class ToolsActions(
         scope.launch {
             state.openingFile = true
             try {
-                val ready = IncomingBenchFiles.prepare(context, source, target)
+                val ready = runCatching { IncomingBenchFiles.prepare(context, source, target) }
+                    .getOrElse { error ->
+                        failImport(source, importErrorMessage(error))
+                        return@launch
+                    }
                 val startsHostedLoad = hosted && (state.selectedKey != target.name || !state.useHosted)
                 state.preparedFile = ready
                 state.useHosted = hosted
                 state.hostedLoading = startsHostedLoad
                 state.selectedKey = target.name
-            } catch (error: BenchImportException) {
-                val message = if (error.reason == BenchImportException.Reason.TOO_LARGE) {
-                    tooLargeMessage
-                } else importFailureMessage
-                failImport(source, message)
-            } catch (_: IOException) {
-                failImport(source, importFailureMessage)
-            } catch (_: SecurityException) {
-                failImport(source, importFailureMessage)
-            } catch (_: IllegalArgumentException) {
-                failImport(source, importFailureMessage)
             } finally {
                 state.openingFile = false
             }
         }
+    }
+
+    // Handle expected provider failures only; cancellation and unknown failures propagate.
+    private fun importErrorMessage(error: Throwable): String = when (error) {
+        is BenchImportException -> if (error.reason == BenchImportException.Reason.TOO_LARGE) {
+            tooLargeMessage
+        } else importFailureMessage
+        is IOException, is SecurityException, is IllegalArgumentException -> importFailureMessage
+        else -> throw error
     }
 
     private fun failImport(source: IncomingBenchFile, message: String) {
