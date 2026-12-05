@@ -143,9 +143,9 @@ internal enum class Bench(
     val icon: ImageVector,
     val kind: BenchKind,
 ) {
-    CODE("Codebench", R.string.tools_codebench_description, "https://codebench.trfny.com", Icons.Filled.QrCodeScanner, BenchKind.CODE),
+    CODE("Codebench", R.string.tools_codebench_description, "https://codebench.travny.workers.dev", Icons.Filled.QrCodeScanner, BenchKind.CODE),
     DOC("Docbench", R.string.tools_docbench_description, "https://docbench.travny.workers.dev", Icons.Filled.Description, BenchKind.DOC),
-    STREAM("Streambench", R.string.tools_streambench_description, "https://streambench.trfny.com", Icons.Filled.Tv, BenchKind.STREAM),
+    STREAM("Streambench", R.string.tools_streambench_description, "https://streambench.travny.workers.dev", Icons.Filled.Tv, BenchKind.STREAM),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
