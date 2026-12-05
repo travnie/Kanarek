@@ -119,8 +119,8 @@ private class ToolsActions(
 ) {
     fun selectBench(bench: Bench) {
         state.preparedFile = null
-        state.useHosted = false
-        state.hostedLoading = false
+        state.useHosted = !OfflineBenches.isBundled(context, bench.kind)
+        state.hostedLoading = state.useHosted
         state.modeNotice = null
         state.selectedKey = bench.name
     }
@@ -156,8 +156,12 @@ private class ToolsActions(
         val hadImport = state.preparedFile != null
         if (hadImport) imported(false)
         state.hostedLoading = false
-        state.useHosted = false
-        if (!hadImport) state.modeNotice = R.string.tools_online_load_failed
+        val bundled = state.selected?.let { OfflineBenches.isBundled(context, it.kind) } == true
+        state.useHosted = !bundled
+        if (!hadImport) {
+            state.modeNotice = if (bundled) R.string.tools_online_load_failed
+                else R.string.tools_hosted_only_load_failed
+        }
     }
 
     fun requestModeSwitch() {
@@ -316,8 +320,7 @@ private fun ToolsEffects(
         if (pendingScanRequest > 0 && inboundFile == null &&
             state.processingFileId == null && state.preparedFile == null
         ) {
-            state.selectedKey = Bench.CODE.name
-            state.useHosted = false
+            if (state.selected != Bench.CODE || state.useHosted) actions.selectBench(Bench.CODE)
         }
     }
 }

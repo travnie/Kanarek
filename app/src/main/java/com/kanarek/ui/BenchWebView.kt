@@ -427,6 +427,7 @@ private class BenchNavigationClient(
     private var mainFrameFailed = false
 
     private fun hostedFailed(view: WebView?) {
+        if (mainFrameFailed) return
         mainFrameFailed = true
         view?.post(onHostedFailed)
     }
