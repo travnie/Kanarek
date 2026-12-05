@@ -1,6 +1,11 @@
 package com.kanarek.ui
 
+import android.app.Activity
+import androidx.activity.result.ActivityResult
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
@@ -26,6 +31,24 @@ class BenchExportStoreTest {
             BenchExportStore.discard(context, token)
         }
         assertFalse(stored.exists())
+    }
+
+    @Test fun missingPickerUriDiscardsStagedBytes() {
+        val context = RuntimeEnvironment.getApplication()
+        val token = BenchExportStore.stage(context, BenchExport("scan.png", "image/png", byteArrayOf(1)))
+        val tokenState = mutableStateOf<String?>(token)
+        val state = BenchExportState(tokenState)
+        val stored = File(context.cacheDir, "bench-exports/$token")
+        try {
+            runBlocking {
+                state.finishPicker(context, this, ActivityResult(Activity.RESULT_OK, null))
+            }
+            assertTrue(state.failed)
+            assertNull(tokenState.value)
+            assertFalse(stored.exists())
+        } finally {
+            BenchExportStore.discard(context, token)
+        }
     }
 
     @Test fun refusesArbitraryPaths() {

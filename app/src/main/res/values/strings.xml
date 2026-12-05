@@ -107,6 +107,7 @@
     <string name="tools_online_notice_title">Online mode unavailable</string>
     <string name="tools_online_unavailable">There is no working internet connection. Your offline Bench remains open.</string>
     <string name="tools_online_load_failed">The hosted Bench could not load in time. Returned to the offline version.</string>
+    <string name="tools_hosted_only_load_failed">The hosted Bench could not load. Return to tools and try again.</string>
     <string name="tools_open">Open</string>
     <string name="tools_back">Back to tools</string>
     <string name="settings">Settings</string>

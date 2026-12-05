@@ -105,6 +105,7 @@
     <string name="tools_online_notice_title">Tryb online niedostępny</string>
     <string name="tools_online_unavailable">Brak działającego połączenia z internetem. Pozostajesz w lokalnym Benchu.</string>
     <string name="tools_online_load_failed">Nie udało się wczytać wersji online. Przywrócono wersję offline.</string>
+    <string name="tools_hosted_only_load_failed">Nie udało się wczytać narzędzia online. Wróć do narzędzi i spróbuj ponownie.</string>
     <string name="open_with_offline_privacy">Wybierz warsztat. Wbudowane narzędzia przetwarzają plik na urządzeniu, a pozostałe korzystają z wersji online. Funkcje internetowe Streambencha łączą się z jego backendem. Limit importu: 4 MB.</string>
     <string name="tools_open">Otwórz</string>
     <string name="tools_back">Wróć do narzędzi</string>
