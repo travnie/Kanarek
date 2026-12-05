@@ -1,8 +1,10 @@
 package com.kanarek.ui
 
 import android.net.Uri
+import android.webkit.WebView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,6 +54,31 @@ class OfflineBenchesTest {
             assertFalse(page.trusts("https://${bench.kind.slug}.trfny.com/"))
             assertFalse(page.trusts(null as String?))
         }
+    }
+
+    @Test fun untrustedDestinationCannotEnableScripts() {
+        val page = BenchPage(Bench.CODE, false, "https://evil.test/", null)
+        val view = WebView(RuntimeEnvironment.getApplication())
+        try {
+            view.configureBenchSettings(page)
+            assertFalse(view.settings.javaScriptEnabled)
+            assertFalse(view.settings.allowContentAccess)
+            assertFalse(view.settings.allowFileAccess)
+            view.configureBenchSettings(BenchPage(Bench.CODE, false, Bench.CODE.url, null))
+            assertTrue(view.settings.javaScriptEnabled)
+            assertFalse(view.settings.allowContentAccess)
+        } finally {
+            view.destroy()
+        }
+    }
+
+    @Test fun pickerOnlyAcceptsContentUris() {
+        val selected = arrayOf(Uri.parse("content://documents/item"))
+        assertTrue(validBenchPickerUris(selected) === selected)
+        assertNull(validBenchPickerUris(null))
+        assertNull(validBenchPickerUris(emptyArray()))
+        assertNull(validBenchPickerUris(arrayOf(Uri.parse("file:///data/local.txt"))))
+        assertNull(validBenchPickerUris(selected + Uri.parse("https://example.test/")))
     }
 
     @Test fun offlinePageTrustPinsPortableAsset() {

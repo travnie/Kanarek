@@ -46,16 +46,18 @@ import androidx.compose.ui.unit.dp
 import com.kanarek.R
 import com.kanarek.data.ScanPayload
 import com.kanarek.files.BenchFileTarget
-import com.kanarek.files.BenchImportException
 import com.kanarek.files.IncomingBenchFile
 import com.kanarek.files.IncomingBenchFiles
 import com.kanarek.files.PreparedBenchFile
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Do not destroy the bundled editor for a hosted page that cannot be reached.
+internal fun hostedLoadAfterImport(hosted: Boolean, sameHostedPage: Boolean, loading: Boolean): Boolean =
+    hosted && (!sameHostedPage || loading)
+
 internal fun shouldUseHostedInternet(hasInternet: Boolean, validated: Boolean): Boolean =
     hasInternet && validated
 
@@ -94,6 +96,7 @@ private class ToolsState(selectedState: MutableState<String?>, hostedState: Muta
     var selectedKey by selectedState
     var useHosted by hostedState
     var openingFile by mutableStateOf(false)
+    var importJob: Job? = null
     var fileError by mutableStateOf<String?>(null)
     var preparedFile by mutableStateOf<PreparedBenchFile?>(null)
     var processingFileId by mutableStateOf<Long?>(null)
@@ -123,6 +126,10 @@ private class ToolsActions(
     }
 
     fun exit() {
+        state.importJob?.cancel()
+        state.importJob = null
+        state.openingFile = false
+        cancelModeSwitch()
         clearPreparedFile()
         state.selectedKey = null
         state.useHosted = false
@@ -130,7 +137,7 @@ private class ToolsActions(
     }
 
     private fun clearPreparedFile() {
-        state.preparedFile?.let { onFileHandled(it.id) }
+        (state.preparedFile?.id ?: state.processingFileId)?.let(onFileHandled)
         state.preparedFile = null
         state.processingFileId = null
     }
@@ -207,32 +214,28 @@ private class ToolsActions(
 
     private fun startFileImport(source: IncomingBenchFile, target: BenchFileTarget, hosted: Boolean) {
         state.processingFileId = source.id
-        scope.launch {
+        state.importJob = scope.launch {
             state.openingFile = true
             try {
                 val ready = runCatching { IncomingBenchFiles.prepare(context, source, target) }
                     .getOrElse { error ->
-                        failImport(source, importErrorMessage(error))
+                        val message = benchImportErrorMessage(error, importFailureMessage, tooLargeMessage)
+                        if (state.processingFileId == source.id) failImport(source, message)
                         return@launch
                     }
-                val startsHostedLoad = hosted && (state.selectedKey != target.name || !state.useHosted)
+                if (state.processingFileId != source.id) return@launch
+                state.hostedLoading = hostedLoadAfterImport(
+                    hosted, state.selectedKey == target.name && state.useHosted, state.hostedLoading,
+                )
                 state.preparedFile = ready
                 state.useHosted = hosted
-                state.hostedLoading = startsHostedLoad
                 state.selectedKey = target.name
             } finally {
-                state.openingFile = false
+                if (state.processingFileId == source.id || state.processingFileId == null) {
+                    state.openingFile = false
+                }
             }
         }
-    }
-
-    // Handle expected provider failures only; cancellation and unknown failures propagate.
-    private fun importErrorMessage(error: Throwable): String = when (error) {
-        is BenchImportException -> if (error.reason == BenchImportException.Reason.TOO_LARGE) {
-            tooLargeMessage
-        } else importFailureMessage
-        is IOException, is SecurityException, is IllegalArgumentException -> importFailureMessage
-        else -> throw error
     }
 
     private fun failImport(source: IncomingBenchFile, message: String) {
@@ -269,7 +272,7 @@ internal fun ToolsScreen(
 
     ToolsEffects(state, actions, selected, isActive, pendingScanRequest, inboundFile)
     Scaffold(
-        topBar = { BenchTopBar(state, selected, bundledBenches, onMenu, actions::requestModeSwitch) },
+        topBar = { BenchTopBar(state, selected, bundledBenches, onMenu, actions::exit, actions::requestModeSwitch) },
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         if (selected == null) {
@@ -326,12 +329,13 @@ private fun BenchTopBar(
     selected: Bench?,
     bundledBenches: Map<Bench, Boolean>,
     onMenu: () -> Unit,
+    onExit: () -> Unit,
     onSwitch: () -> Unit,
 ) {
     TopAppBar(
         title = { Text(selected?.label ?: stringResource(R.string.tools_title)) },
         navigationIcon = {
-            IconButton(onClick = if (selected == null) onMenu else ({ state.selectedKey = null })) {
+            IconButton(onClick = if (selected == null) onMenu else onExit) {
                 Icon(
                     if (selected == null) Icons.Filled.Menu else Icons.Filled.ArrowBack,
                     contentDescription = stringResource(

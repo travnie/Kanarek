@@ -3,7 +3,7 @@ package com.kanarek.ui
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog as AndroidAlertDialog
-import android.content.ActivityNotFoundException
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +55,6 @@ import com.kanarek.data.ScanPayload
 import com.kanarek.data.ScanPayloadParser
 import com.kanarek.files.IncomingBenchFiles
 import com.kanarek.files.PreparedBenchFile
-import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +101,7 @@ internal class BenchPage(
     val url: String,
     val assetLoader: WebViewAssetLoader?,
 ) {
-    val origin: Uri = Uri.parse(url)
+    val origin: Uri = Uri.parse(if (offline) OfflineBenches.url(bench.kind) else bench.url)
 
     fun trusts(target: Uri): Boolean =
         if (offline) OfflineBenches.isTrustedPage(target, bench.kind)
@@ -120,10 +120,11 @@ private class BenchDelivery {
     private var startedScanRequest by mutableIntStateOf(0)
     private var dispatchedFileId by mutableStateOf<Long?>(null)
 
-    fun scan(view: WebView?, bench: Bench, requested: Int, consume: (Int) -> Unit) {
-        if (bench != Bench.CODE || view == null ||
+    fun scan(view: WebView?, page: BenchPage, requested: Int, consume: (Int) -> Unit) {
+        if (page.bench != Bench.CODE || view == null ||
             requested == 0 || requested <= startedScanRequest || view.progress < 100
         ) return
+        if (!page.trusts(view.url)) return
         startedScanRequest = requested
         consume(requested)
         view.evaluateJavascript(
@@ -137,6 +138,7 @@ private class BenchDelivery {
         incoming: PreparedBenchFile?,
         page: BenchPage,
         scope: CoroutineScope,
+        isCurrent: (Long) -> Boolean,
         finished: (Boolean) -> Unit,
     ) {
         if (incoming == null || view == null || view.progress < 100 ||
@@ -149,29 +151,17 @@ private class BenchDelivery {
             val script = withContext(Dispatchers.Default) {
                 IncomingBenchFiles.importJavascript(incoming, requireFilesIngress = !page.offline)
             }
+            if (!isCurrent(incoming.id)) return@launch
             if (!page.trusts(view.url) || view.progress < 100) {
                 finished(false)
                 return@launch
             }
             view.evaluateJavascript(script) { result ->
-                finished(result?.trim() == "true")
+                if (isCurrent(incoming.id)) finished(result?.trim() == "true")
             }
         }
     }
 }
-
-private suspend fun attemptExport(block: suspend () -> Unit): Boolean =
-    runCatching { block() }.fold(
-        onSuccess = { true },
-        onFailure = { error ->
-            when (error) {
-                is CancellationException -> throw error
-                is IOException, is SecurityException, is IllegalArgumentException,
-                is IllegalStateException, is ActivityNotFoundException -> false
-                else -> throw error
-            }
-        },
-    )
 
 private class BenchExportState(tokenState: MutableState<String?>) {
     private var pendingToken by tokenState
@@ -254,6 +244,13 @@ private class BenchExportState(tokenState: MutableState<String?>) {
     }
 }
 
+internal fun validBenchPickerUris(uris: Array<Uri>?): Array<Uri>? =
+    uris?.takeIf { selected ->
+        selected.isNotEmpty() && selected.all {
+            it.scheme == ContentResolver.SCHEME_CONTENT && !it.authority.isNullOrBlank()
+        }
+    }
+
 private class BenchChromeState {
     private var fileCallback by mutableStateOf<ValueCallback<Array<Uri>>?>(null)
     private var cameraRequest by mutableStateOf<PermissionRequest?>(null)
@@ -262,7 +259,7 @@ private class BenchChromeState {
 
     fun finishFilePicker(result: ActivityResult) {
         fileCallback?.onReceiveValue(
-            WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data),
+            validBenchPickerUris(WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)),
         )
         fileCallback = null
     }
@@ -373,15 +370,15 @@ private class BenchChromeState {
     }
 }
 
-private fun WebView.configureBenchSettings() {
+internal fun WebView.configureBenchSettings(page: BenchPage) {
     // First-party scripts only; navigation and native bridge origins stay restricted.
     // codeql[java/android/websettings-javascript-enabled]
-    settings.javaScriptEnabled = true
+    settings.javaScriptEnabled = page.trusts(page.url)
     settings.javaScriptCanOpenWindowsAutomatically = false
     settings.domStorageEnabled = true
     settings.allowFileAccess = false
-    // User-selected content URIs only.
-    settings.allowContentAccess = true
+    // File chooser uploads are user-selected; never load content:// URLs as pages/resources.
+    settings.allowContentAccess = false
     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
     settings.mediaPlaybackRequiresUserGesture = true
     CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
@@ -530,11 +527,12 @@ internal fun BenchWebView(
             if (offline) OfflineBenches.loader(context, bench.kind) else null,
         )
     }
-    val chrome = remember { BenchChromeState() }
+    val chrome = remember(page) { BenchChromeState() }
     // Saveable token, bytes remain in private cache.
     val tokenState = rememberSaveable(bench) { mutableStateOf<String?>(null) }
     val export = remember(bench, tokenState) { BenchExportState(tokenState) }
     val delivery = remember(bench) { BenchDelivery() }
+    val currentPage by rememberUpdatedState(page)
     val currentScanRequest by rememberUpdatedState(pendingScanRequest)
     val currentConsume by rememberUpdatedState(onScanRequestConsumed)
     val currentFile by rememberUpdatedState(incomingFile)
@@ -542,27 +540,43 @@ internal fun BenchWebView(
     val currentScan by rememberUpdatedState(onScan)
     val currentHostedLoaded by rememberUpdatedState(onHostedLoaded)
     val currentHostedFailed by rememberUpdatedState(onHostedFailed)
-    val onScanReady: (WebView?) -> Unit = { delivery.scan(it, bench, currentScanRequest, currentConsume) }
+    val onScanReady: (WebView?) -> Unit = {
+        if (page === currentPage) delivery.scan(it, page, currentScanRequest, currentConsume)
+    }
     val onFileReady: (WebView?) -> Unit = {
-        delivery.deliver(it, currentFile, page, scope) { imported -> currentImportFinished(imported) }
+        if (page === currentPage) {
+            delivery.deliver(it, currentFile, page, scope, { id ->
+                page === currentPage && currentFile?.id == id
+            }) { imported -> currentImportFinished(imported) }
+        }
     }
 
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         export.finishPicker(context, scope, it)
     }
-    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        chrome.finishFilePicker(it)
+    val filePicker = key(page) {
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            chrome.finishFilePicker(it)
+        }
     }
-    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        chrome.finishCameraPermission(it)
+    val cameraPermission = key(page) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            chrome.finishCameraPermission(it)
+        }
     }
-    val webView = remember(bench, useHosted) {
+    val webView = remember(page) {
         WebView(context).apply {
-            configureBenchSettings()
-            installExportBridge(page) { data -> export.receive(context, scope, data) { exportPicker.launch(it) } }
-            installScanBridge(page) { currentScan(it) }
+            require(page.trusts(page.url)) { "Untrusted Bench destination" }
+            configureBenchSettings(page)
+            installExportBridge(page) { data ->
+                if (page === currentPage) export.receive(context, scope, data) { exportPicker.launch(it) }
+            }
+            installScanBridge(page) { if (page === currentPage) currentScan(it) }
             webViewClient = BenchNavigationClient(
-                context, page, { currentHostedLoaded() }, { currentHostedFailed() }, onScanReady, onFileReady,
+                context, page,
+                { if (page === currentPage) currentHostedLoaded() },
+                { if (page === currentPage) currentHostedFailed() },
+                onScanReady, onFileReady,
             )
             webChromeClient = BenchChromeClient(
                 context, page, chrome, { filePicker.launch(it) }, { cameraPermission.launch(it) }, onFileReady,
@@ -576,15 +590,17 @@ internal fun BenchWebView(
     LaunchedEffect(incomingFile?.id, webView) { onFileReady(webView) }
     ObserveBenchLifecycle(webView, chrome, export)
     if (export.failed) BenchExportError { export.failed = false }
-    AndroidView(
-        factory = { webView },
-        modifier = modifier,
-        onReset = null,
-        onRelease = { released ->
-            released.stopLoading()
-            released.destroy()
-        },
-    )
+    key(webView) {
+        AndroidView(
+            factory = { webView },
+            modifier = modifier,
+            onReset = null,
+            onRelease = { released ->
+                released.stopLoading()
+                released.destroy()
+            },
+        )
+    }
 }
 
 @Composable
