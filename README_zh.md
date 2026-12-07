@@ -68,7 +68,7 @@ Kanarek 在一个原生 Android 应用中整合三类工具：
 
 ## 安装
 
-[APK](https://github.com/travnie/kanarek/releases)
+[![下载 APK](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%20APK-238636?style=for-the-badge&logo=android&logoColor=white)](https://github.com/travnie/kanarek/releases)
 
 - `play`：包含 Google Cast；
 - `foss`：无 GMS，面向 FOSS / F-Droid 环境。

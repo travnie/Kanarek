@@ -66,7 +66,7 @@ Offline availability applies to bundled tools, not remote streams, online provid
 
 ## Install
 
-[APK](https://github.com/travnie/kanarek/releases).
+[![Download APK](https://img.shields.io/badge/Download%20APK-238636?style=for-the-badge&logo=android&logoColor=white)](https://github.com/travnie/kanarek/releases)
 
 - `play`: includes Google Cast support,
 - `foss`: GMS-free build intended for FOSS and F-Droid environments.

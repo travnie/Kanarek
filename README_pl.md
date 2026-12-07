@@ -68,7 +68,7 @@ Offline dotyczy narzędzi w APK, nie zdalnych streamów, dostawców online ani t
 
 ## Instalacja
 
-[APK](https://github.com/travnie/kanarek/releases).
+[![Pobierz APK](https://img.shields.io/badge/Pobierz%20APK-238636?style=for-the-badge&logo=android&logoColor=white)](https://github.com/travnie/kanarek/releases)
 
 - `play`: zawiera obsługę Google Cast,
 - `foss`: wariant bez GMS, przeznaczony dla środowisk FOSS i F-Droid.
