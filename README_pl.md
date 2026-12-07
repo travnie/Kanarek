@@ -86,8 +86,6 @@ Minimalna wersja systemu to Android 8.0 (API 26).
 
 Pole Backend URL może pozostać puste: zwykłe feedy są wtedy odświeżane na urządzeniu, a odkrywanie źródeł, wyszukiwanie stacji i dobieranie logo mogą korzystać z wbudowanego domyślnego serwisu Kanarka. Własny adres Workera ustaw dopiero wtedy, gdy chcesz kierować przez niego normalne odświeżanie feedów albo używać funkcji zależnych od świadomej konfiguracji operatora, takich jak czysty czytnik i synchronizacja stanu.
 
-Adres Backend URL może pozostać pusty: zwykłe odświeżanie feedów odbywa się na urządzeniu, a wykrywanie źródeł, wyszukiwanie stacji i pobieranie logotypów może korzystać z wbudowanej domyślnej usługi Kanarka. Własny adres Workera ustaw tylko wtedy, gdy chcesz kierować przez niego zwykłe odświeżanie feedów lub korzystać z funkcji kontrolowanych przez operatora, np. ekstrakcji czystej treści i synchronizacji stanu.
-
 ## Dokumentacja
 
 - [Narzędzia, Benche i udostępnianie plików](docs/TOOLS_INTEGRATION.md)
