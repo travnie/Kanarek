@@ -108,6 +108,14 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        // media3 (and androidx.concurrent) pull Guava 33.3.1-android into the release runtime;
+        // 33.7.2 fixes the Compact*/MapMakerInternalMap deserialization memory-allocation DoS.
+        implementation(libs.guava) {
+            because("Dependabot alert: Guava <= 33.7.1 deserialization memory DoS")
+        }
+    }
+
     implementation(project(":shared"))
 
     implementation(libs.androidx.core.ktx)
