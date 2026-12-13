@@ -28,7 +28,10 @@ it("never substitutes a news list for a missing route", async () => {
 });
 
 it("keeps self-hosted API clients on their deployment", async () => {
-  for (const origin of ["https://kanarek.bartek.lol", "https://news.example.org", "http://localhost:8787"]) {
+  for (const origin of [
+    "https://kanarek.bartek.lol", "https://news.example.org", "http://localhost:8787",
+    "https://example.net", "https://example.com", "https://kanarek.bartek.lol",
+  ]) {
     const get = (path: string) => worker.fetch(new Request(origin + path), {}, {} as ExecutionContext);
     const spec = await (await get("/openapi.json")).json<any>();
     const links = await (await get("/.well-known/api-catalog")).json<any>();
