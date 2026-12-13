@@ -31,15 +31,22 @@ type Caps = {
   feeds: number; items: number; logos: number; stations: number; delta: number; subs: number;
 };
 
+const paths = { api: "/openapi.json", catalog: "/.well-known/api-catalog", guide: "/llms.txt", robots: "/robots.txt" };
+const discoveryPaths = new Set(Object.values(paths));
+
 export function discoveryDocuments(caps: Caps) {
-  // One deployment at a time. Never reuse absolute links across origins.
-  let current: { origin: string; docs: ReturnType<typeof buildDocuments> } | undefined;
+  // Public domain, workers.dev and local aliases. Bounded even under host churn.
+  const cache = new Map<string, ReturnType<typeof buildDocuments>>();
   return (url: URL, method: string) => {
-    if (method !== "GET" && method !== "HEAD") return null;
-    if (current?.origin !== url.origin) {
-      current = { origin: url.origin, docs: buildDocuments(url.origin, caps) };
+    if ((method !== "GET" && method !== "HEAD") || !discoveryPaths.has(url.pathname)) return null;
+    let docs = cache.get(url.origin);
+    if (!docs) {
+      docs = buildDocuments(url.origin, caps);
+      const oldest = cache.keys().next();
+      if (cache.size >= 4 && !oldest.done) cache.delete(oldest.value);
+      cache.set(url.origin, docs);
     }
-    const doc = current.docs.get(url.pathname);
+    const doc = docs.get(url.pathname);
     if (!doc) return null;
     return new Response(method === "HEAD" ? null : doc[1], { headers: {
       "content-type": doc[0] + "; charset=utf-8", "access-control-allow-origin": "*",
@@ -96,13 +103,13 @@ function buildDocuments(origin: string, caps: Caps) {
     },
   };
   const catalog = { linkset: [{
-    anchor: origin + "/", "service-desc": [{ href: origin + "/openapi.json", type: "application/json" }],
+    anchor: origin + "/", "service-desc": [{ href: origin + paths.api, type: "application/json" }],
     "service-doc": [{ href: guide, type: "text/html" }], status: [{ href: origin + "/health", type: "application/json" }],
   }] };
   return new Map([
-    ["/openapi.json", ["application/json", JSON.stringify(api)]],
-    ["/.well-known/api-catalog", ['application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"', JSON.stringify(catalog)]],
-    ["/llms.txt", ["text/plain", "# Kanarek\n\nPublic feed and station discovery. Device state and pairing are private.\n\n- [OpenAPI](" + origin + "/openapi.json)\n- [Project](" + guide + ")\n"]],
-    ["/robots.txt", ["text/plain", "User-agent: *\nAllow: /openapi.json\nAllow: /.well-known/api-catalog\nAllow: /llms.txt\nAllow: /health\nDisallow: /\n"]],
+    [paths.api, ["application/json", JSON.stringify(api)]],
+    [paths.catalog, ['application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"', JSON.stringify(catalog)]],
+    [paths.guide, ["text/plain", "# Kanarek\n\nPublic feed and station discovery. Device state and pairing are private.\n\n- [OpenAPI](" + origin + "/openapi.json)\n- [Project](" + guide + ")\n"]],
+    [paths.robots, ["text/plain", "User-agent: *\nAllow: /openapi.json\nAllow: /.well-known/api-catalog\nAllow: /llms.txt\nAllow: /health\nDisallow: /\n"]],
   ]);
 }
