@@ -26,3 +26,14 @@ it("never substitutes a news list for a missing route", async () => {
   expect((await request("/.well-known/ai-catalog.json")).status).toBe(404);
   expect((await request("/health")).status).toBe(200);
 });
+
+it("keeps self-hosted API clients on their deployment", async () => {
+  for (const origin of ["https://kanarek.bartek.lol", "https://news.example.org", "http://localhost:8787"]) {
+    const get = (path: string) => worker.fetch(new Request(origin + path), {}, {} as ExecutionContext);
+    const spec = await (await get("/openapi.json")).json<any>();
+    const links = await (await get("/.well-known/api-catalog")).json<any>();
+    expect(spec.servers[0].url).toBe(origin);
+    expect(links.linkset[0]["service-desc"][0].href).toBe(origin + "/openapi.json");
+    expect(await (await get("/llms.txt")).text()).toContain(origin + "/openapi.json");
+  }
+});

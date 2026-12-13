@@ -127,7 +127,7 @@ export default {
 
     const url = new URL(req.url);
 
-    const metadata = discovery(url.pathname, req.method);
+    const metadata = discovery(url, req.method);
     if (metadata) return metadata;
 
     // Per-device state + pairing (own method handling, must precede the GET-only guard).
