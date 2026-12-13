@@ -28,7 +28,7 @@ runs:
       run: .github/scripts/gradle-version.sh
 
     - name: Resolve the dependency graph
-      uses: gradle/actions/dependency-submission@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+      uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
         # gradle-version downloads Gradle directly, so this action does not need the wrapper
         # jar regenerated the way the build job does.
