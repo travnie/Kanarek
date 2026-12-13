@@ -1,0 +1,28 @@
+import { expect, it } from "vitest";
+import worker from "../src/index";
+
+function request(path: string, method = "GET") {
+  return worker.fetch(new Request("https://kanarek.bartek.lol" + path, { method }), {}, {} as ExecutionContext);
+}
+
+it("returns public metadata before any feed or state access", async () => {
+  const links = await (await request("/.well-known/api-catalog")).json<any>();
+  const path = new URL(links.linkset[0]["service-desc"][0].href).pathname;
+  const response = await request(path + "?feeds=unused");
+  expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  const spec = await response.json<any>();
+  expect(spec.openapi).toBe("3.1.0");
+  expect(spec.paths["/"].get.operationId).toBe("mergeFeeds");
+  expect(spec.paths["/state/subs"].put.security).toEqual([{ deviceToken: [] }]);
+  expect(spec.paths["/pair"].post.security).toEqual([{ deviceToken: [] }]);
+  expect((await request(path, "HEAD")).body).toBeNull();
+  expect((await request(path, "POST")).status).toBe(405);
+  expect(await (await request("/robots.txt")).text()).toContain("Allow: /openapi.json");
+  expect(await (await request("/llms.txt")).text()).toContain("Kanarek");
+});
+
+it("never substitutes a news list for a missing route", async () => {
+  expect((await request("/sitemap.xml")).status).toBe(404);
+  expect((await request("/.well-known/ai-catalog.json")).status).toBe(404);
+  expect((await request("/health")).status).toBe(200);
+});

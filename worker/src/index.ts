@@ -56,6 +56,7 @@
  *     Worker stays stateless and within CPU limits.
  */
 
+import { discoveryDocuments } from "./discovery";
 import { generateAtomFeed, generateRssFeed, generateJsonFeed, parseFeed as parseFeedSmith } from "feedsmith";
 import { handleArticle } from "./article";
 import { readCapped } from "./read-capped";
@@ -115,7 +116,7 @@ const FEED_PATHS = ["/feed", "/feed/", "/rss", "/rss.xml", "/feed.xml", "/atom.x
 
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+  "access-control-allow-methods": "GET, HEAD, POST, PUT, OPTIONS",
   "access-control-allow-headers": "content-type, accept, if-none-match, authorization",
   "access-control-expose-headers": "etag",
 };
@@ -125,6 +126,9 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
     const url = new URL(req.url);
+
+    const metadata = discovery(url.pathname, req.method);
+    if (metadata) return metadata;
 
     // Per-device state + pairing (own method handling, must precede the GET-only guard).
     if (url.pathname === "/state/read") return handleReadState(req, env);
@@ -140,7 +144,8 @@ export default {
     if (url.pathname === "/article") return handleArticle(req, url, env, ctx);
     if (url.pathname === "/stations/search") return handleStationsSearch(url, env, ctx);
     if (url.pathname === "/logos") return handleLogos(url, env, ctx);
-    return handleFeeds(req, url, env, ctx);
+    if (url.pathname === "/") return handleFeeds(req, url, env, ctx);
+    return json({ error: "not found" }, 404);
   },
 };
 
@@ -1295,3 +1300,9 @@ function json(body: unknown, status = 200): Response {
     headers: { "content-type": "application/json; charset=utf-8", ...CORS },
   });
 }
+
+
+const discovery = discoveryDocuments({
+  feeds: MAX_FEEDS, items: HARD_LIMIT, stations: MAX_STATION_RESULTS, logos: MAX_LOGO_IDS,
+  delta: MAX_DELTA_IDS, subs: MAX_SUBS,
+});
