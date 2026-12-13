@@ -34,11 +34,15 @@ type Caps = {
 const paths = { api: "/openapi.json", catalog: "/.well-known/api-catalog", guide: "/llms.txt", robots: "/robots.txt" };
 const discoveryPaths = new Set(Object.values(paths));
 
+export function isDiscoveryPath(path: string) {
+  return discoveryPaths.has(path);
+}
+
 export function discoveryDocuments(caps: Caps) {
   // Public domain, workers.dev and local aliases. Bounded even under host churn.
   const cache = new Map<string, ReturnType<typeof buildDocuments>>();
   return (url: URL, method: string) => {
-    if ((method !== "GET" && method !== "HEAD") || !discoveryPaths.has(url.pathname)) return null;
+    if ((method !== "GET" && method !== "HEAD") || !isDiscoveryPath(url.pathname)) return null;
     let docs = cache.get(url.origin);
     if (!docs) {
       docs = buildDocuments(url.origin, caps);
