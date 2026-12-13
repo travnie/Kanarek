@@ -40,3 +40,13 @@ it("keeps self-hosted API clients on their deployment", async () => {
     expect(await (await get("/llms.txt")).text()).toContain(origin + "/openapi.json");
   }
 });
+
+it("advertises HEAD only on metadata routes", async () => {
+  for (const path of ["/openapi.json", "/.well-known/api-catalog", "/robots.txt", "/llms.txt"]) {
+    const preflight = await request(path, "OPTIONS");
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-methods")).toBe("GET, HEAD, OPTIONS");
+  }
+  expect((await request("/health", "OPTIONS")).headers.get("access-control-allow-methods")).not.toContain("HEAD");
+  expect((await request("/health", "HEAD")).status).toBe(405);
+});

@@ -56,7 +56,7 @@
  *     Worker stays stateless and within CPU limits.
  */
 
-import { discoveryDocuments } from "./discovery";
+import { discoveryDocuments, isDiscoveryPath } from "./discovery";
 import { generateAtomFeed, generateRssFeed, generateJsonFeed, parseFeed as parseFeedSmith } from "feedsmith";
 import { handleArticle } from "./article";
 import { readCapped } from "./read-capped";
@@ -116,16 +116,20 @@ const FEED_PATHS = ["/feed", "/feed/", "/rss", "/rss.xml", "/feed.xml", "/atom.x
 
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, HEAD, POST, PUT, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
   "access-control-allow-headers": "content-type, accept, if-none-match, authorization",
   "access-control-expose-headers": "etag",
 };
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-
     const url = new URL(req.url);
+    if (req.method === "OPTIONS") {
+      const headers = isDiscoveryPath(url.pathname)
+        ? { ...CORS, "access-control-allow-methods": "GET, HEAD, OPTIONS" }
+        : CORS;
+      return new Response(null, { status: 204, headers });
+    }
 
     const metadata = discovery(url, req.method);
     if (metadata) return metadata;
@@ -1300,7 +1304,6 @@ function json(body: unknown, status = 200): Response {
     headers: { "content-type": "application/json; charset=utf-8", ...CORS },
   });
 }
-
 
 const discovery = discoveryDocuments({
   feeds: MAX_FEEDS, items: HARD_LIMIT, stations: MAX_STATION_RESULTS, logos: MAX_LOGO_IDS,
