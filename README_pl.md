@@ -125,7 +125,7 @@ bash .github/scripts/stage-benches.sh && ./gradlew assembleDebug
 ## 💬 Cytat z szuflady
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“Don’t document the problem, fix it.”— Atli Björgvin Oddsson❞</i>
+<i>❝When I had money everyone called me brother. — Proverb❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
