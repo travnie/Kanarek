@@ -51,7 +51,7 @@ class OfflineBenchesTest {
             assertFalse(page.trusts(bench.url + ":444/"))
             assertFalse(page.trusts(bench.url + ".evil.test/"))
             assertFalse(page.trusts(bench.url.replace("https:", "http:")))
-            assertFalse(page.trusts("https://${bench.kind.slug}.trfny.com/"))
+            assertFalse(page.trusts("https://${bench.kind.slug}.example.com/"))
             assertFalse(page.trusts(null as String?))
         }
     }
