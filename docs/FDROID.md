@@ -70,7 +70,7 @@ The repository intentionally does not commit `gradlew` or `gradle-wrapper.jar`. 
 
 The pinned submission above compiles against Android 37.0. Keep its SDK setup unchanged.
 
-Current checkout: app requires Android 37.1; shared requires 37.0. Install both `platforms;android-37.0` and `platforms;android-37.1`, plus `build-tools;37.0.0`. Update the F-Droid prebuild SDK list for the next release.
+Current checkout: app and shared require Android 37.2. Install `platforms;android-37.2`, plus `build-tools;37.0.0`. Update the F-Droid prebuild SDK list for the next release.
 
 The optional `worker/` backend is not part of the APK and is not required for ordinary on-device RSS/Atom parsing.
 

@@ -9,7 +9,7 @@ plugins {
 android {
     namespace = "com.kanarek"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
