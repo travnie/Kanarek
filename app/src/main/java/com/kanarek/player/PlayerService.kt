@@ -52,6 +52,8 @@ data class PlayerUiState(
      *  an internet radio announces mid-stream. Null when the stream carries none (typical for
      *  TV) or between stations; player errors temporarily replace it with a localized status. */
     val nowPlaying: String? = null,
+    /** Track cover announced in-stream (ICY StreamUrl); null when the stream sends no image link. */
+    val streamArtworkUrl: String? = null,
     val failure: PlayerFailure? = null,
 ) {
     val currentStation: Station? get() = stations.getOrNull(currentIndex)
@@ -212,6 +214,7 @@ class PlayerService : MediaSessionService() {
                         val entry = metadata.get(i)
                         if (entry is androidx.media3.extractor.metadata.icy.IcyInfo) {
                             updateNowPlaying(entry.title)
+                            updateStreamArtwork(icyArtworkUrl(entry.url))
                             return
                         }
                     }
@@ -492,6 +495,7 @@ class PlayerService : MediaSessionService() {
                 isPlaying = false,
                 isBuffering = false,
                 nowPlaying = failureText(failure),
+                streamArtworkUrl = null,
                 failure = failure,
             )
         pushWidget()
@@ -521,7 +525,7 @@ class PlayerService : MediaSessionService() {
         retryJob = null
         retryGeneration++
         if (_uiState.value.failure != null) {
-            _uiState.value = _uiState.value.copy(failure = null, nowPlaying = null)
+            _uiState.value = _uiState.value.copy(failure = null, nowPlaying = null, streamArtworkUrl = null)
         }
         val generation = ++stabilityGeneration
         stabilityJob?.cancel()
@@ -540,7 +544,7 @@ class PlayerService : MediaSessionService() {
         stabilityJob = null
         stabilityGeneration++
         failureMachine.reset()
-        _uiState.value = _uiState.value.copy(failure = null, nowPlaying = null)
+        _uiState.value = _uiState.value.copy(failure = null, nowPlaying = null, streamArtworkUrl = null)
     }
 
     private fun findHttpStatus(error: PlaybackException): Int? {
@@ -593,6 +597,11 @@ class PlayerService : MediaSessionService() {
         if (_uiState.value.nowPlaying == normalized) return
         _uiState.value = _uiState.value.copy(nowPlaying = normalized)
         pushWidget()
+    }
+
+    private fun updateStreamArtwork(url: String?) {
+        if (_uiState.value.streamArtworkUrl == url) return
+        _uiState.value = _uiState.value.copy(streamArtworkUrl = url)
     }
 
     private fun pushWidget(scheduleLogoFetch: Boolean = true) {
