@@ -73,7 +73,7 @@ internal fun RichPlayerBottomControls(
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
-            PlayerIdentity(station, metadata, playerState.nowPlaying)
+            PlayerIdentity(station, metadata, playerState.nowPlaying, playerState.streamArtworkUrl)
             Row(
                 modifier =
                     Modifier
@@ -118,6 +118,7 @@ private fun PlayerIdentity(
     station: Station,
     metadata: RadioParadiseMetadata?,
     nowPlaying: String?,
+    streamArtworkUrl: String?,
 ) {
     Row(
         modifier =
@@ -129,7 +130,7 @@ private fun PlayerIdentity(
     ) {
         RichStationLogo(
             station = station,
-            artworkUrl = metadata?.artworkUrl,
+            artworkUrl = metadata?.artworkUrl ?: streamArtworkUrl,
             size = 52.dp,
         )
         Column(Modifier.weight(1f)) {
