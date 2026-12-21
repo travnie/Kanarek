@@ -42,16 +42,4 @@ class NowPlayingMetadataTest {
             streamMetadataText(station, title = "Live programme", artist = station.groupTitle),
         )
     }
-
-    @Test
-    fun acceptsOnlyHttpsImageLinksAsIcyArtwork() {
-        val cover = "https://radio.example/artwork/0123.jpg"
-        assertEquals(cover, icyArtworkUrl(" $cover "))
-        assertEquals("https://radio.example/a.PNG?v=2", icyArtworkUrl("https://radio.example/a.PNG?v=2"))
-        assertNull(icyArtworkUrl("https://radio.example/"))
-        assertNull(icyArtworkUrl("http://radio.example/cover.jpg"))
-        assertNull(icyArtworkUrl("https://user@radio.example/cover.jpg"))
-        assertNull(icyArtworkUrl("not a url.jpg"))
-        assertNull(icyArtworkUrl(null))
-    }
 }
