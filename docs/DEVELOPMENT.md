@@ -2,7 +2,7 @@
 
 ## Requirements and build
 
-Use JDK 17, Android SDK, the **exact** Gradle version in `gradle/wrapper/gradle-wrapper.properties`, and Node.js/npm for the Worker. Dependency pins live in `gradle/libs.versions.toml`, `worker/package.json` and their lock/config files, not here.
+Use JDK 21, Android SDK, the **exact** Gradle version in `gradle/wrapper/gradle-wrapper.properties`, and Node.js/npm for the Worker. Dependency pins live in `gradle/libs.versions.toml`, `worker/package.json` and their lock/config files, not here.
 
 The repository does **not** commit `gradlew` or the wrapper JAR. On a new clone, install the declared Gradle version and generate the wrapper:
 
