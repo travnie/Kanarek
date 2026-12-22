@@ -111,7 +111,7 @@ gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 ./gradlew testPlayDebugUnitTest
 ```
 
-Lokalny APK z offline Benches: Node 24 z npm, git, Bash 4+ i `sha256sum`. Przygotuj przypięte zasoby przed kompilacją:
+Lokalny APK z offline Benches: Node 26 z npm, git, Bash 4+ i `sha256sum`. Przygotuj przypięte zasoby przed kompilacją:
 
 ```bash
 bash .github/scripts/stage-benches.sh && ./gradlew assembleDebug
