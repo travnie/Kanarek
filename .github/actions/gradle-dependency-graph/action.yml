@@ -16,11 +16,11 @@ runs:
   steps:
     # No checkout here: a local `uses: ./...` only resolves once the caller has checked the
     # repository out, so doing it again would just re-clone over the caller's copy.
-    - name: Set up JDK 17
+    - name: Set up JDK 21
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: temurin
-        java-version: "17"
+        java-version: "21"
 
     - name: Read the Gradle version from the wrapper properties
       id: gradle
