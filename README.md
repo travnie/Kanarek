@@ -109,7 +109,7 @@ gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 ./gradlew testPlayDebugUnitTest
 ```
 
-To include the bundled offline Benches in a local APK, install Node 24, git, Bash 4+ and `sha256sum`, then stage the pinned assets **before** assembling:
+To include the bundled offline Benches in a local APK, install Node 26, git, Bash 4+ and `sha256sum`, then stage the pinned assets **before** assembling:
 
 ```bash
 bash .github/scripts/stage-benches.sh

@@ -58,7 +58,7 @@ jobs:
       - name: Set up Node.js for bundled Benches
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "24"
+          node-version: "26"
 
       - name: Stage offline Benches from pinned source
         run: bash .github/scripts/stage-benches.sh

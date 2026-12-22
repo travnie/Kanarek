@@ -17,7 +17,7 @@ gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 
 ### Bundled Benches
 
-CI release and preview APKs include pinned portable Bench assets. For equivalent local builds, install **Node 24**, npm, git, **Bash 4+** and **`sha256sum` on `PATH`**, then run this **before** assembling (stock macOS Bash 3.2 and the default checksum utilities are insufficient):
+CI release and preview APKs include pinned portable Bench assets. For equivalent local builds, install **Node 26**, npm, git, **Bash 4+** and **`sha256sum` on `PATH`**, then run this **before** assembling (stock macOS Bash 3.2 and the default checksum utilities are insufficient):
 
 ```sh
 bash .github/scripts/stage-benches.sh
