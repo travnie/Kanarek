@@ -18,13 +18,7 @@
 
 </div>
 
-Kanarek brings three surfaces into one native Android app:
-
-- **News:** RSS/Atom reader, offline articles, notifications and a home-screen slideshow widget.
-- **Radio & TV:** background streaming, playlists, Cast and a player widget.
-- **Tools:** Codebench, Docbench and Streambench for QR codes, documents and playlists, with bundled offline web tools in CI-built APKs.
-
-An optional Cloudflare Worker accelerates fetching and provides additional network features. It is not required: ordinary RSS/Atom feeds can be parsed directly on the device.
+Three surfaces in one native Android app: **News**, **Radio & TV**, **Tools** (details below). An optional Cloudflare Worker accelerates fetching and provides additional network features; it is not required: ordinary RSS/Atom feeds can be parsed directly on the device.
 
 ## Highlights
 
@@ -60,7 +54,7 @@ An optional Cloudflare Worker accelerates fetching and provides additional netwo
 - **Docbench:** edit, convert and export supported documents and text files.
 - **Streambench:** inspect playlists, XMLTV and stream diagnostics without replacing Kanarek's player or station store.
 - Three pinned portable Bench builds ship inside CI release/preview APKs and open via isolated HTTPS-like WebView asset origins. Each Bench also offers an optional hosted mode for network-dependent features.
-- Open supported files from Android's **Open with** or **Share** flow, choose the destination Bench, and export results using the system document picker. Native imports are bounded and read-only; the original file is not overwritten.
+- Open supported files via Android's **Open with** / **Share** flow, choose the destination Bench, export results with the system document picker. Native imports are bounded and read-only; the original file is not overwritten.
 
 Offline availability applies to bundled tools, not remote streams, online providers or hosted mode. See [Tools integration](docs/TOOLS_INTEGRATION.md) for limitations and trust boundaries.
 
@@ -71,7 +65,7 @@ Offline availability applies to bundled tools, not remote streams, online provid
 - `play`: includes Google Cast support,
 - `foss`: GMS-free build intended for FOSS and F-Droid environments.
 
-The minimum supported system is Android 8.0 (API 26).
+Minimum system: Android 8.0 (API 26).
 
 ## Quick start
 
@@ -82,7 +76,7 @@ The minimum supported system is Android 8.0 (API 26).
 5. Open **Tools** to use a Bench, or share a supported file to Kanarek; add the **Scan** Quick Settings tile for QR scanning.
 6. Long-press the Android home screen, open **Widgets**, and add a Kanarek news or player widget.
 
-The Backend URL may remain blank: regular feed refreshes stay on-device, while feed discovery, station search, and logo lookup can use Kanarek's built-in default service. Set your own Worker URL only when you want normal feed refreshes routed through that Worker or operator-controlled features such as clean-reader extraction and synchronized state.
+The Backend URL may remain blank: regular feed refreshes stay on-device; feed discovery, station search and logo lookup can use Kanarek's built-in default service. Set your own Worker URL only to route normal feed refreshes through that Worker or use operator-controlled features such as clean-reader extraction and synchronized state.
 
 ## Documentation
 
@@ -93,12 +87,11 @@ The Backend URL may remain blank: regular feed refreshes stay on-device, while f
 - [Project history](docs/HISTORY.md)
 - [F-Droid submission notes](docs/FDROID.md)
 
-Kanarek was developed inside [trvny/feeds](https://github.com/trvny/feeds) until August 2026 and
-was extracted into this repository with its full history.
+Origin: developed inside [trvny/feeds](https://github.com/trvny/feeds) until August 2026, extracted into this repository with full history (details: [Project history](docs/HISTORY.md)).
 
 ## Development
 
-The Gradle wrapper scripts are intentionally not committed. On a fresh clone, install the exact Gradle version declared by `gradle/wrapper/gradle-wrapper.properties`, then bootstrap the wrapper before using it:
+Gradle wrapper scripts are intentionally not committed. Fresh clone: install the exact Gradle version declared by `gradle/wrapper/gradle-wrapper.properties`, then bootstrap the wrapper before using it:
 
 ```bash
 GRADLE_VERSION=$(sed -n 's#^distributionUrl=.*/gradle-\([0-9][A-Za-z0-9.-]*\)-\(bin\|all\)\.zip$#\1#p' gradle/wrapper/gradle-wrapper.properties)
@@ -109,7 +102,7 @@ gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 ./gradlew testPlayDebugUnitTest
 ```
 
-To include the bundled offline Benches in a local APK, install Node 26, git, Bash 4+ and `sha256sum`, then stage the pinned assets **before** assembling:
+Bundled offline Benches in a local APK: install Node 26, git, Bash 4+ and `sha256sum`, then stage the pinned assets **before** assembling:
 
 ```bash
 bash .github/scripts/stage-benches.sh

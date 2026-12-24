@@ -4,7 +4,7 @@
 
 Use JDK 21, Android SDK, the **exact** Gradle version in `gradle/wrapper/gradle-wrapper.properties`, and Node.js/npm for the Worker. Dependency pins live in `gradle/libs.versions.toml`, `worker/package.json` and their lock/config files, not here.
 
-The repository does **not** commit `gradlew` or the wrapper JAR. On a new clone, install the declared Gradle version and generate the wrapper:
+Repo does **not** commit `gradlew` or the wrapper JAR. New clone: install the declared Gradle version, generate the wrapper:
 
 ```sh
 GRADLE_VERSION=$(sed -n 's#^distributionUrl=.*/gradle-\([0-9][A-Za-z0-9.-]*\)-\(bin\|all\)\.zip$#\1#p' gradle/wrapper/gradle-wrapper.properties)
@@ -17,14 +17,14 @@ gradle wrapper --gradle-version "$GRADLE_VERSION" --no-daemon
 
 ### Bundled Benches
 
-CI release and preview APKs include pinned portable Bench assets. For equivalent local builds, install **Node 26**, npm, git, **Bash 4+** and **`sha256sum` on `PATH`**, then run this **before** assembling (stock macOS Bash 3.2 and the default checksum utilities are insufficient):
+CI release/preview APKs include pinned portable Bench assets. Equivalent local builds: install **Node 26**, npm, git, **Bash 4+**, **`sha256sum` on `PATH`**, then run this **before** assembling (stock macOS Bash 3.2 and default checksum utilities are insufficient):
 
 ```sh
 bash .github/scripts/stage-benches.sh
 ./gradlew assemblePlayDebug
 ```
 
-The script fetches a specific commit from `travnie/twojstar`, builds all three portable pages and checks hashes. Generated `app/src/main/assets/benches/` files are ignored. Builds made without staging can open the hosted Benches but must not be described as offline-equipped.
+Script fetches a specific `travnie/twojstar` commit, builds all three portable pages, checks hashes. Generated `app/src/main/assets/benches/` files are ignored. Unstaged builds can open the hosted Benches but must not be described as offline-equipped.
 
 ## Tests
 
@@ -40,7 +40,7 @@ cd worker && npm ci && npm run typecheck && npm test
 - `shared/commonTest`: parsers, OPML/M3U codecs, state and portable UI models.
 - `app/src/test`: Android orchestration, backups, scanner/security cases, player state and Robolectric widget `RemoteViews`.
 - `worker/test`: parser, ETag, discovery, station and state helpers. Vitest uses Node, not a simulated Cloudflare runtime.
-- There is no general Android instrumentation suite. Validate native file picker, camera, Bench exports, launcher widgets and Cast on devices before claiming those flows fully verified.
+- No general Android instrumentation suite. Validate native file picker, camera, Bench exports, launcher widgets and Cast on devices before claiming those flows fully verified.
 
 ## CI and release
 
@@ -53,8 +53,11 @@ cd worker && npm ci && npm run typecheck && npm test
 
 Use `.github/scripts/sync-default-feeds.mjs` and its CI check for changes to bundled feed defaults. Do not modify generated results independently.
 
-Release signing requires external `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` secrets. For F-Droid version tracking, update `versionCode` / `versionName` in `app/build.gradle.kts` and use a matching `v<versionName>` tag. Pushing a tag does **not** trigger an APK build: `release.yml` publishes the moving `kanarek-latest` artifacts for relevant `main` changes or manual dispatch. Preview APKs use a separate `com.kanarek.preview` application ID and debug signature and install beside release APKs.
+- Release signing requires external `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` secrets.
+- F-Droid version tracking: update `versionCode` / `versionName` in `app/build.gradle.kts` and use a matching `v<versionName>` tag.
+- Pushing a tag does **not** trigger an APK build: `release.yml` publishes the moving `kanarek-latest` artifacts for relevant `main` changes or manual dispatch.
+- Preview APKs use a separate `com.kanarek.preview` application ID and debug signature and install beside release APKs.
 
 ## Boundaries
 
-Keep portable logic under `shared/`; keep Android lifecycle/state under `app/`. Never make the Worker mandatory for standard feeds or leak Google-specific APIs into `foss`. Keep one app station store and one playback service. See [Architecture](ARCHITECTURE.md), [Tools](TOOLS_INTEGRATION.md), [Worker](WORKER.md) and [F-Droid](FDROID.md).
+Keep portable logic under `shared/`, Android lifecycle/state under `app/`. Never make the Worker mandatory for standard feeds or leak Google-specific APIs into `foss`. Keep one app station store and one playback service. See [Architecture](ARCHITECTURE.md), [Tools](TOOLS_INTEGRATION.md), [Worker](WORKER.md), [F-Droid](FDROID.md).
