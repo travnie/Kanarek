@@ -13,7 +13,7 @@ Prepared submission notes. Nothing has been submitted to F-Droid yet.
 - Upstream listing metadata: `app/fastlane/metadata/android/`
 - English and Polish store text are included upstream.
 
-The `play` flavor includes Google Cast / Play Services. The `foss` flavor does not and is the only flavor intended for F-Droid.
+`play` includes Google Cast / Play Services; `foss` does not and is the only flavor intended for F-Droid.
 
 ## fdroiddata metadata
 
@@ -50,7 +50,7 @@ CurrentVersion: 0.0.6
 CurrentVersionCode: 4
 ```
 
-The first F-Droid build intentionally uses the exact preparation commit rather than the older `v0.0.6` tag. That commit contains the F-Droid-visible Fastlane layout while keeping the same app version and version code. Future releases can be picked up from normal `v*` tags by `AutoUpdateMode`.
+First F-Droid build intentionally uses the exact preparation commit rather than the older `v0.0.6` tag: it contains the F-Droid-visible Fastlane layout while keeping the same app version and version code. Future releases can be picked up from normal `v*` tags by `AutoUpdateMode`.
 
 ## Store listing
 
@@ -60,13 +60,13 @@ English short description:
 
 > News widget for your home screen, plus a radio and IPTV player.
 
-The full English description covers RSS/Atom feeds and widgets, OPML import/export, radio/IPTV playback, M3U playlists, background controls, privacy, and the optional self-hostable backend. A Polish listing is included as well.
+The full English description covers RSS/Atom feeds and widgets, OPML import/export, radio/IPTV playback, M3U playlists, background controls, privacy, and the optional self-hostable backend. Polish listing included as well.
 
 Screenshots and a feature graphic are optional polish rather than submission blockers. F-Droid can extract the launcher icon from the APK.
 
 ## Build notes
 
-The repository intentionally does not commit `gradlew` or `gradle-wrapper.jar`. F-Droid build servers provide `gradlew-fdroid`, which reads the pinned Gradle version from `gradle/wrapper/gradle-wrapper.properties`.
+Repo intentionally does not commit `gradlew` or `gradle-wrapper.jar`. F-Droid build servers provide `gradlew-fdroid`, reading the pinned Gradle version from `gradle/wrapper/gradle-wrapper.properties`.
 
 The pinned submission above compiles against Android 37.0. Keep its SDK setup unchanged.
 

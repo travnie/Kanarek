@@ -1,12 +1,12 @@
 # Kanarek Worker
 
-The Cloudflare Worker is optional. Without a configured backend, the Android app continues to fetch and parse ordinary RSS/Atom feeds on-device.
+Optional Cloudflare Worker. Without a configured backend, the Android app continues to fetch and parse ordinary RSS/Atom feeds on-device.
 
-The Worker adds shared edge parsing and caching, feed discovery, HTML-to-Atom scraping, clean article extraction, station search, logo lookup, and optional synchronized state through D1.
+Adds shared edge parsing and caching, feed discovery, HTML-to-Atom scraping, clean article extraction, station search, logo lookup, and optional synchronized state through D1.
 
 ## Deploy
 
-Production is connected directly to `travnie/kanarek` through Cloudflare Workers Builds. Changes under `worker/` on `main` run the Worker tests and deploy with Wrangler from `worker/`.
+Production connects directly to `travnie/kanarek` through Cloudflare Workers Builds. Changes under `worker/` on `main` run the Worker tests and deploy with Wrangler from `worker/`.
 
 For an authorized manual deployment:
 
@@ -18,7 +18,7 @@ npm test
 npx wrangler deploy
 ```
 
-Wrangler prints the deployed `workers.dev` URL. Paste it into Kanarek's **Backend URL** setting.
+Wrangler prints the deployed `workers.dev` URL; paste it into Kanarek's **Backend URL** setting.
 
 ## Routes
 
@@ -28,7 +28,7 @@ Wrangler prints the deployed `workers.dev` URL. Paste it into Kanarek's **Backen
 GET /?feeds=<url,url,...>&limit=20
 ```
 
-Returns merged, de-duplicated, newest-first JSON:
+Merged, de-duplicated, newest-first JSON:
 
 ```json
 {
@@ -82,7 +82,7 @@ The result is deliberately Atom, so the generated URL behaves like any other fee
 GET /article?url=<article>
 ```
 
-Returns inert article text with metadata. JSON-LD `articleBody` is preferred; the HTML fallback keeps article paragraphs and removes scripts, forms, frames, trackers, navigation, advertisements, newsletter prompts, and related-content containers.
+Inert article text with metadata. JSON-LD `articleBody` is preferred; the HTML fallback keeps article paragraphs and removes scripts, forms, frames, trackers, navigation, advertisements, newsletter prompts, and related-content containers.
 
 `ARTICLE_ALLOWED_HOSTS` is an exact operator-controlled host allowlist. An empty value disables the endpoint, and redirects must remain on the allowlist.
 
@@ -127,13 +127,13 @@ Returns `{ "ok": true }`.
 
 The combined feed response carries a weak `ETag` calculated from the item set, not from the per-request `fetched` timestamp. A matching `If-None-Match` request receives `304 Not Modified` with no body.
 
-The Worker uses Cloudflare Cache API as the fast per-location cache. The optional `SCRAPE_KV` binding provides a durable cross-location cache for `/discover` and `/scrape`.
+Cloudflare Cache API is the fast per-location cache. The optional `SCRAPE_KV` binding provides a durable cross-location cache for `/discover` and `/scrape`.
 
 KV writes happen only after a cache miss, require a non-empty result, and use a TTL. The Worker remains functional with Cache API alone.
 
 ## Configuration
 
-Worker variables and bindings are configured in `worker/wrangler.jsonc`:
+Worker variables and bindings in `worker/wrangler.jsonc`:
 
 - `DEFAULT_FEEDS`: comma-separated fallback feeds when the request omits `feeds`.
 - `ALLOWED_HOSTS`: optional host allowlist for feeds, discovery, and scraping.

@@ -4,15 +4,15 @@ Kanarek: Android news reader/player with a Kotlin Multiplatform core and optiona
 
 ## Layout and boundaries
 
-- `app/`: Android UI, lifecycle, persistence, WorkManager, MediaSession playback and launcher widgets.
-- `shared/`: source of truth for portable models, parsers, codecs and state transformations. Do not reintroduce portable domain logic into Android-only code.
+- `app/`: Android UI, lifecycle, persistence, WorkManager, MediaSession playback, launcher widgets.
+- `shared/`: source of truth for portable models, parsers, codecs, state transformations. Do not reintroduce portable domain logic into Android-only code.
 - `worker/`: optional edge features. Ordinary RSS/Atom reading must remain functional with no backend configured or when the Worker is unavailable.
 
 ## Platform invariants
 
 - Keep `main` free of mandatory GMS dependencies. Google-specific functionality belongs behind the existing `play` flavor; `foss` must remain buildable without it.
 - Launcher widgets use `RemoteViews`; keep layouts launcher-safe and preserve widget inflation coverage.
-- Playback is service-owned rather than Activity-owned. UI/navigation changes must not make background media depend on one screen staying alive.
+- Playback is service-owned, not Activity-owned. UI/navigation changes must not make background media depend on one screen staying alive.
 - External feeds, pages, playlists and streams are untrusted. Keep network work bounded and isolate individual source failures.
 - Never commit credentials, tokens or private deployment metadata. Non-secret Wrangler account/binding/resource IDs may stay in `worker/wrangler.jsonc` when required for reproducible deployment.
 

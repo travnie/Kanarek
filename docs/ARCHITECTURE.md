@@ -1,6 +1,6 @@
 # Architecture
 
-Kanarek has three Android destinations (**News**, **Radio & TV**, **Tools**), one portable Kotlin Multiplatform module and an optional Cloudflare Worker. The Android shell and its services remain the product boundary. Tool web apps remain owned by [twojstar/benches](https://github.com/travnie/twojstar/tree/main/benches).
+Three Android destinations (**News**, **Radio & TV**, **Tools**), one portable Kotlin Multiplatform module, an optional Cloudflare Worker. The Android shell and its services remain the product boundary; tool web apps remain owned by [twojstar/benches](https://github.com/travnie/twojstar/tree/main/benches).
 
 ## Ownership
 
@@ -12,27 +12,32 @@ Kanarek has three Android destinations (**News**, **Radio & TV**, **Tools**), on
 | `worker/` | Optional edge | Feed aggregation, discovery, scraping, clean article extraction, radio directory, logo lookup and optional state sync |
 | `travnie/twojstar/benches` | Upstream Bench sources | Codebench, Docbench and Streambench browser UIs and independent Workers |
 
-`HomeActivity` hosts a three-page Compose pager. `ReaderScreen` and `PlayerScreen` keep normal app state, while `ToolsScreen` owns isolated Bench WebViews and incoming file choices. Disabling swipe on the Tools page avoids stealing gestures from embedded tools. An Android Activity is not the playback engine.
+- `HomeActivity` hosts a three-page Compose pager; `ReaderScreen`/`PlayerScreen` keep normal app state; `ToolsScreen` owns isolated Bench WebViews and incoming file choices.
+- Swipe disabled on the Tools page: avoids stealing gestures from embedded tools.
+- An Android Activity is not the playback engine.
 
 ## News and widgets
 
-`NewsRepository` uses the configured Worker for merged feeds and ETag caching when available; if the backend URL is blank or a request fails, feeds can still be fetched and parsed on-device using shared `FeedParser`. Individual source failures are isolated. Last-known-good widget content must survive a failed refresh.
+`NewsRepository` uses the configured Worker for merged feeds and ETag caching when available; with a blank backend URL or a failed request, feeds can still be fetched and parsed on-device via shared `FeedParser`. Individual source failures are isolated; last-known-good widget content must survive a failed refresh.
 
 Reader state, saved/offline articles, notifications and cache cleanup are Android-owned. News and player launcher widgets use `RemoteViews` and WorkManager rather than Compose; Robolectric tests apply real widget layouts.
 
 ## Playback
 
-`PlayerService` is a `MediaSessionService` and owns the ExoPlayer, media session and playback lifetime. The Activity binds for local control; widgets send explicit service actions. Playlist-provided `User-Agent` / `Referer` are used by local playback; the Cast receiver independently fetches remote streams, so those headers do not follow Cast. Cast code belongs only in `play`; `foss` remains GMS-free.
+- `PlayerService` is a `MediaSessionService` and owns the ExoPlayer, media session and playback lifetime.
+- The Activity binds for local control; widgets send explicit service actions.
+- Playlist-provided `User-Agent` / `Referer` are used by local playback; the Cast receiver independently fetches remote streams, so those headers do not follow Cast.
+- Cast code belongs only in `play`; `foss` remains GMS-free.
 
 ## Tools and file boundaries
 
-The three Benches are embedded as **pinned generated assets** staged by `.github/scripts/stage-benches.sh` from a single twojstar revision. The script verifies per-Bench hashes; generated HTML must never be hand-edited here.
-
-`OfflineBenches` serves each asset through an isolated HTTPS-like `WebViewAssetLoader` origin and restricts requests. Only the existing allowlisted Streambench API is reachable from its offline mode. With bundled assets, hosted mode requires an explicit switch; without staged assets, the Bench opens its hosted page directly without a mode switch or confirmation. Hosted pages require network connectivity.
-
-Android's share/view intents carry scoped URI access. `IncomingBenchFiles` performs bounded, read-only imports after the user selects a Bench. `BenchExportReceiver` handles bounded, chunked exports with the system save picker. The `KanarekExport` message bridge is restricted to bundled main frames. Codebench's `KanarekScan` listener accepts scan messages from its bundled or exact trusted hosted HTTPS origin, while user-confirmed imports use bounded `evaluateJavascript` delivery into the selected trusted bundled **or hosted** Bench page. No unrestricted third-party JS interface, automatic upload by Kanarek, or blanket filesystem permission. Hosted pages may make their own network requests. The original file is not edited in place.
-
-The Quick Settings scan tile requires a one-use token. Scan results are parsed locally; opening a link, inserting a contact or using another system action requires an explicit user tap.
+- Three Benches embedded as **pinned generated assets**, staged by `.github/scripts/stage-benches.sh` from a single twojstar revision; script verifies per-Bench hashes. Generated HTML must never be hand-edited here.
+- `OfflineBenches` serves each asset through an isolated HTTPS-like `WebViewAssetLoader` origin and restricts requests. Only the existing allowlisted Streambench API is reachable from its offline mode.
+- With bundled assets, hosted mode requires an explicit switch; without staged assets, the Bench opens its hosted page directly without a mode switch or confirmation. Hosted pages require network connectivity.
+- Share/view intents carry scoped URI access. `IncomingBenchFiles` performs bounded, read-only imports after the user selects a Bench; `BenchExportReceiver` handles bounded, chunked exports with the system save picker.
+- The `KanarekExport` message bridge is restricted to bundled main frames. Codebench's `KanarekScan` listener accepts scan messages from its bundled or exact trusted hosted HTTPS origin; user-confirmed imports use bounded `evaluateJavascript` delivery into the selected trusted bundled **or hosted** Bench page.
+- No unrestricted third-party JS interface, automatic upload by Kanarek, or blanket filesystem permission. Hosted pages may make their own network requests. The original file is not edited in place.
+- The Quick Settings scan tile requires a one-use token. Scan results are parsed locally; opening a link, inserting a contact or using another system action requires an explicit user tap.
 
 ## Operational boundaries
 
