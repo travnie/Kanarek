@@ -125,7 +125,7 @@ bash .github/scripts/stage-benches.sh && ./gradlew assembleDebug
 ## 💬 Cytat z szuflady
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“The great thing about predictions is that you can be wrong.”— Chris Wiggins❞</i>
+<i>❝Patriots always talk of dying for their country and never of killing for their country. — Bertrand Russell❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
