@@ -171,7 +171,7 @@ jobs:
 
       - name: Launch on emulator
         # aistee's composite action: KVM + cached AVD snapshot.
-        uses: travnie/aistee/.github/actions/run-android-emulator@0d4aa44faf46fb716738b170452410fcc2371ede
+        uses: travnie/aistee/.github/actions/run-android-emulator@e80b60372bd4ece03b970fe6ee6220126f64093c
         with:
           avd-name: kanarek-ci
           # uiautomator dump and logcat -d flake on a fresh emulator (null root node, exit 255): retry.
