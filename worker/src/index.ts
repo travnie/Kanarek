@@ -863,11 +863,16 @@ export function feedseekFetchUrl(url: string): string {
   return FEEDSEEK_BASE + name.slice("feed_".length);
 }
 
+// Google answers Workers with a 503 "Sorry" page after 6-10 s, whatever the user
+// agent (checked 2026-12-29). Failing at once lets the app fetch the feed itself.
+const EDGE_BLOCKED_HOSTS = new Set(["news.google.com"]);
+
 async function fetchFeed(feedUrl: string, env: Env, origin: string, ctx: ExecutionContext): Promise<NewsItem[]> {
+  const target = feedseekFetchUrl(feedUrl);
+  if (EDGE_BLOCKED_HOSTS.has(new URL(target).hostname)) throw new Error(`${feedUrl}: blocked for Workers`);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), FEED_TIMEOUT_MS);
   try {
-    const target = feedseekFetchUrl(feedUrl);
     const res = await fetchOutbound(target, env, {
       signal: ctrl.signal,
       headers: { "user-agent": "kanarek/1.0 (+https://github.com/travnie/kanarek)", accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
