@@ -60,6 +60,7 @@ import { discoveryDocuments, isDiscoveryPath } from "./discovery";
 import { generateAtomFeed, generateRssFeed, generateJsonFeed, parseFeed as parseFeedSmith } from "feedsmith";
 import { handleArticle } from "./article";
 import { readCapped } from "./read-capped";
+import { cutFeed } from "./feed-cut";
 export { readCapped } from "./read-capped";
 import { assertOutboundUrlAllowed, hostAllowed as policyHostAllowed } from "./outbound-policy.js";
 import { securePairCode, readLimitedJson, allowPairClaim } from "./state-guards";
@@ -96,6 +97,11 @@ const SCRAPE_KV_TTL_S = 3_600; // 1h
 const MAX_FEEDS = 12;
 const HARD_LIMIT = 60;
 const MAX_HTML_BYTES = 1_200_000; // cap buffered HTML to bound CPU/memory
+// Bump when parsing changes its output, or cached items outlive the deploy.
+const PARSED_VERSION = 1;
+const PARSED_TTL_S = 86_400;
+const PARSED_MIN_CHARS = 32_000; // below this, parsing beats a cache round trip
+const PARSED_MAX_SOURCE_CHARS = 1_000_000; // `source` repeats per item once serialized
 const MAX_FEED_BYTES = 4_000_000; // reject effectively unbounded RSS/Atom/JSON responses
 const MAX_SCRAPE_ITEMS = 30;
 const MAX_DISCOVERED = 10;
@@ -185,7 +191,7 @@ export async function handleFeeds(req: Request, url: URL, env: Env, ctx: Executi
   }
   if (!valid.length) return json({ error: "no valid/allowed feeds" }, 400);
 
-  const results = await Promise.allSettled(valid.map((f) => fetchFeed(f, env)));
+  const results = await Promise.allSettled(valid.map((f) => fetchFeed(f, env, url.origin, ctx)));
   const sources = results.map((result, index) => ({
     url: valid[index],
     status: result.status === "fulfilled" ? "ok" : "error",
@@ -200,9 +206,10 @@ export async function handleFeeds(req: Request, url: URL, env: Env, ctx: Executi
   const items: NewsItem[] = [];
   for (const r of results) if (r.status === "fulfilled") items.push(...r.value);
 
-  const merged = dedupe(items)
-    .sort((a, b) => (Date.parse(b.date || "") || 0) - (Date.parse(a.date || "") || 0))
-    .slice(0, limit);
+  // Sort first, so the newest copy of a shared link wins. Feeds are cut to their
+  // newest entries, so "first copy in request order" would depend on the cut.
+  items.sort((a, b) => (Date.parse(b.date || "") || 0) - (Date.parse(a.date || "") || 0));
+  const merged = dedupe(items).slice(0, limit);
 
   const format = (url.searchParams.get("format") || "json").toLowerCase();
   const etag = await weakEtag(JSON.stringify({ items: merged, sources }));
@@ -856,18 +863,19 @@ export function feedseekFetchUrl(url: string): string {
   return FEEDSEEK_BASE + name.slice("feed_".length);
 }
 
-async function fetchFeed(feedUrl: string, env: Env): Promise<NewsItem[]> {
+async function fetchFeed(feedUrl: string, env: Env, origin: string, ctx: ExecutionContext): Promise<NewsItem[]> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), FEED_TIMEOUT_MS);
   try {
-    const res = await fetchOutbound(feedseekFetchUrl(feedUrl), env, {
+    const target = feedseekFetchUrl(feedUrl);
+    const res = await fetchOutbound(target, env, {
       signal: ctrl.signal,
       headers: { "user-agent": "kanarek/1.0 (+https://github.com/travnie/kanarek)", accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
       cf: { cacheTtl: CACHE_TTL_S, cacheEverything: true },
     });
     if (!res.ok) throw new Error(`${feedUrl}: HTTP ${res.status}`);
     const xml = await readCapped(res, MAX_FEED_BYTES);
-    return parseFeedOrThrow(xml);
+    return await parseCached(xml, target.startsWith(FEEDSEEK_BASE), origin, ctx);
   } finally {
     clearTimeout(t);
   }
@@ -897,6 +905,42 @@ export function parseFeed(input: string): NewsItem[] {
   } catch {
     return []; // garbage in -> empty out for tolerant direct callers
   }
+}
+
+/**
+ * For feedseek feeds only (see feed-cut.ts). The newest `keep` entries, without parsing the rest. Parses everything whenever
+ * the cut can't be shown to hold them (unsorted, undated, broken or short).
+ */
+export function parseNewest(input: string, keep = HARD_LIMIT): NewsItem[] {
+  const cut = cutFeed(input, keep);
+  if (cut) {
+    try {
+      const items = parseFeedOrThrow(cut.xml);
+      // An undated kept item makes this NaN, which fails the comparison. (No items at
+      // all gives Infinity; the count check rejects that.)
+      const oldestKept = Math.min(...items.map((it) => Date.parse(it.date || "")));
+      if (dedupe(items).length >= keep && cut.newestDropped <= oldestKept) return items;
+    } catch { /* the full parse below decides */ }
+  }
+  return parseFeedOrThrow(input);
+}
+
+/** Parsed items, memoised by body hash: an unchanged feed is not parsed twice. */
+async function parseCached(xml: string, cuttable: boolean, origin: string, ctx: ExecutionContext): Promise<NewsItem[]> {
+  const parse = cuttable ? parseNewest : parseFeedOrThrow;
+  if (xml.length < PARSED_MIN_CHARS) return parse(xml);
+  const mode = cuttable ? "cut" : "full";
+  const key = new Request(`${origin}/__parsed/${PARSED_VERSION}/${mode}/${await sha1Hex(xml)}`);
+  try {
+    const hit = await caches.default.match(key);
+    if (hit) return await hit.json<NewsItem[]>();
+  } catch { /* treat as a miss */ }
+  const items = parse(xml);
+  if (items.length * (items[0]?.source.length ?? 0) <= PARSED_MAX_SOURCE_CHARS) {
+    const stored = new Response(JSON.stringify(items), { headers: { "cache-control": `max-age=${PARSED_TTL_S}` } });
+    ctx.waitUntil(caches.default.put(key, stored).catch(() => {}));
+  }
+  return items;
 }
 
 function parseFeedOrThrow(input: string): NewsItem[] {
@@ -1278,10 +1322,13 @@ function safeJsonArray(s: string): string[] {
 
 // --- Conditional GET helpers ---
 
-async function weakEtag(s: string): Promise<string> {
+async function sha1Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(s));
-  const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `W/"${hex.slice(0, 16)}"`;
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function weakEtag(s: string): Promise<string> {
+  return `W/"${(await sha1Hex(s)).slice(0, 16)}"`;
 }
 
 export function etagMatches(ifNoneMatch: string, etag: string): boolean {
