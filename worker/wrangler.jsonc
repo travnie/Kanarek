@@ -3,15 +3,15 @@
   "name": "kanarek",
   "account_id": "d29db89a330417194726eb69450a4668",
   "main": "src/index.ts",
-  "compatibility_date": "2026-07-01",
+  "compatibility_date": "2026-12-16",
   "compatibility_flags": ["nodejs_compat"],
   "preview_urls": false,
   "observability": {
     "enabled": true,
-    "head_sampling_rate": 0.01,
+    "head_sampling_rate": 1,
     "logs": {
       "enabled": true,
-      "head_sampling_rate": 0.01,
+      "head_sampling_rate": 1,
       "persist": true,
       "invocation_logs": false
     },
