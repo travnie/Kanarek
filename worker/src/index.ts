@@ -867,14 +867,15 @@ async function fetchFeed(feedUrl: string, env: Env, origin: string, ctx: Executi
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), FEED_TIMEOUT_MS);
   try {
-    const res = await fetchOutbound(feedseekFetchUrl(feedUrl), env, {
+    const target = feedseekFetchUrl(feedUrl);
+    const res = await fetchOutbound(target, env, {
       signal: ctrl.signal,
       headers: { "user-agent": "kanarek/1.0 (+https://github.com/travnie/kanarek)", accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" },
       cf: { cacheTtl: CACHE_TTL_S, cacheEverything: true },
     });
     if (!res.ok) throw new Error(`${feedUrl}: HTTP ${res.status}`);
     const xml = await readCapped(res, MAX_FEED_BYTES);
-    return await parseCached(xml, origin, ctx);
+    return await parseCached(xml, target.startsWith(FEEDSEEK_BASE), origin, ctx);
   } finally {
     clearTimeout(t);
   }
@@ -907,15 +908,16 @@ export function parseFeed(input: string): NewsItem[] {
 }
 
 /**
- * The newest `keep` entries, without parsing the rest. Parses everything whenever
+ * For feedseek feeds only (see feed-cut.ts). The newest `keep` entries, without parsing the rest. Parses everything whenever
  * the cut can't be shown to hold them (unsorted, undated, broken or short).
  */
 export function parseNewest(input: string, keep = HARD_LIMIT): NewsItem[] {
   const cut = cutFeed(input, keep);
-  if (cut && cut.newestDropped !== null) {
+  if (cut) {
     try {
       const items = parseFeedOrThrow(cut.xml);
-      // An undated kept item makes this NaN, which fails the comparison.
+      // An undated kept item makes this NaN, which fails the comparison. (No items at
+      // all gives Infinity; the count check rejects that.)
       const oldestKept = Math.min(...items.map((it) => Date.parse(it.date || "")));
       if (dedupe(items).length >= keep && cut.newestDropped <= oldestKept) return items;
     } catch { /* the full parse below decides */ }
@@ -923,15 +925,17 @@ export function parseNewest(input: string, keep = HARD_LIMIT): NewsItem[] {
   return parseFeedOrThrow(input);
 }
 
-/** parseNewest, memoised by body hash: an unchanged feed is not parsed twice. */
-async function parseCached(xml: string, origin: string, ctx: ExecutionContext): Promise<NewsItem[]> {
-  if (xml.length < PARSED_MIN_CHARS) return parseNewest(xml);
-  const key = new Request(`${origin}/__parsed/${PARSED_VERSION}/${await sha1Hex(xml)}`);
+/** Parsed items, memoised by body hash: an unchanged feed is not parsed twice. */
+async function parseCached(xml: string, cuttable: boolean, origin: string, ctx: ExecutionContext): Promise<NewsItem[]> {
+  const parse = cuttable ? parseNewest : parseFeedOrThrow;
+  if (xml.length < PARSED_MIN_CHARS) return parse(xml);
+  const mode = cuttable ? "cut" : "full";
+  const key = new Request(`${origin}/__parsed/${PARSED_VERSION}/${mode}/${await sha1Hex(xml)}`);
   try {
     const hit = await caches.default.match(key);
     if (hit) return await hit.json<NewsItem[]>();
   } catch { /* treat as a miss */ }
-  const items = parseNewest(xml);
+  const items = parse(xml);
   if (items.length * (items[0]?.source.length ?? 0) <= PARSED_MAX_SOURCE_CHARS) {
     const stored = new Response(JSON.stringify(items), { headers: { "cache-control": `max-age=${PARSED_TTL_S}` } });
     ctx.waitUntil(caches.default.put(key, stored).catch(() => {}));
