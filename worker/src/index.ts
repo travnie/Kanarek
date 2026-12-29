@@ -869,7 +869,8 @@ const EDGE_BLOCKED_HOSTS = new Set(["news.google.com"]);
 
 async function fetchFeed(feedUrl: string, env: Env, origin: string, ctx: ExecutionContext): Promise<NewsItem[]> {
   const target = feedseekFetchUrl(feedUrl);
-  if (EDGE_BLOCKED_HOSTS.has(new URL(target).hostname)) throw new Error(`${feedUrl}: blocked for Workers`);
+  const host = new URL(target).hostname.replace(/[.]$/, "");
+  if (EDGE_BLOCKED_HOSTS.has(host)) throw new Error(`${feedUrl}: blocked for Workers`);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), FEED_TIMEOUT_MS);
   try {
