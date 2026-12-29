@@ -7,22 +7,36 @@
 // Literals only, so scanning stays linear. CDATA and comments are matched to skip
 // a closing tag quoted inside them.
 const MARKERS = /<!\[CDATA\[|<!--|<\/(?:item|entry)>/g;
-const DATE_TAG = /<(?:pubDate|published|updated|dc:date)>([^<]*)</g;
+// Wider than what the parser reads: an extra match only makes the cut more careful.
+const DATE_TAG = /<(?:[\w-]+:)?(?:pubDate|published|updated|modified|issued|date)(?:\s[^<>]*)?>/gi;
 
 export interface CutFeed {
   /** The document with every entry after the `keep`th removed. */
   xml: string;
-  /** Newest date among the removed entries, or null when one of them has no readable date. */
+  /** Newest date among the removed entries, or null when one of them lacks a readable date. */
   newestDropped: number | null;
+}
+
+/** Newest date in one entry, or null if it has none or any of them cannot be read. */
+function entryDate(entry: string): number | null {
+  let newest: number | null = null;
+  for (const tag of entry.matchAll(DATE_TAG)) {
+    const start = tag.index + tag[0].length;
+    const cdata = entry.startsWith("<![CDATA[", start);
+    const from = cdata ? start + 9 : start;
+    const to = entry.indexOf(cdata ? "]]>" : "<", from);
+    const time = Date.parse(entry.slice(from, to === -1 ? from : to).trim());
+    if (Number.isNaN(time)) return null;
+    newest = Math.max(newest ?? time, time);
+  }
+  return newest;
 }
 
 /** Returns null when there is nothing to cut or the input is not XML. */
 export function cutFeed(input: string, keep: number): CutFeed | null {
   if (!/^\s*</.test(input)) return null;
   const markers = new RegExp(MARKERS);
-  let count = 0;
-  let cutAt = -1;
-  let lastEnd = -1;
+  const ends: number[] = [];
   for (let m = markers.exec(input); m; m = markers.exec(input)) {
     if (m[0] === "<![CDATA[" || m[0] === "<!--") {
       const close = m[0] === "<!--" ? "-->" : "]]>";
@@ -31,22 +45,18 @@ export function cutFeed(input: string, keep: number): CutFeed | null {
       markers.lastIndex = end + close.length;
       continue;
     }
-    count++;
-    lastEnd = markers.lastIndex;
-    if (count === keep) cutAt = lastEnd;
+    ends.push(markers.lastIndex);
   }
-  if (count <= keep) return null;
+  if (ends.length <= keep) return null;
 
-  let newest = -Infinity;
-  let dated = 0;
-  for (const [, raw] of input.slice(cutAt, lastEnd).matchAll(DATE_TAG)) {
-    const time = Date.parse(raw.trim());
-    if (Number.isNaN(time)) continue;
-    newest = Math.max(newest, time);
-    dated++;
+  let newestDropped: number | null = -Infinity;
+  for (let i = keep; i < ends.length; i++) {
+    const time = entryDate(input.slice(ends[i - 1], ends[i]));
+    if (time === null) {
+      newestDropped = null;
+      break;
+    }
+    newestDropped = Math.max(newestDropped, time);
   }
-  return {
-    xml: input.slice(0, cutAt) + input.slice(lastEnd),
-    newestDropped: dated >= count - keep ? newest : null,
-  };
+  return { xml: input.slice(0, ends[keep - 1]) + input.slice(ends[ends.length - 1]), newestDropped };
 }

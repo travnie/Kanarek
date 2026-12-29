@@ -101,6 +101,7 @@ const MAX_HTML_BYTES = 1_200_000; // cap buffered HTML to bound CPU/memory
 const PARSED_VERSION = 1;
 const PARSED_TTL_S = 86_400;
 const PARSED_MIN_CHARS = 32_000; // below this, parsing beats a cache round trip
+const PARSED_MAX_SOURCE_CHARS = 1_000_000; // `source` repeats per item once serialized
 const MAX_FEED_BYTES = 4_000_000; // reject effectively unbounded RSS/Atom/JSON responses
 const MAX_SCRAPE_ITEMS = 30;
 const MAX_DISCOVERED = 10;
@@ -205,9 +206,10 @@ export async function handleFeeds(req: Request, url: URL, env: Env, ctx: Executi
   const items: NewsItem[] = [];
   for (const r of results) if (r.status === "fulfilled") items.push(...r.value);
 
-  const merged = dedupe(items)
-    .sort((a, b) => (Date.parse(b.date || "") || 0) - (Date.parse(a.date || "") || 0))
-    .slice(0, limit);
+  // Sort first, so the newest copy of a shared link wins. Feeds are cut to their
+  // newest entries, so "first copy in request order" would depend on the cut.
+  items.sort((a, b) => (Date.parse(b.date || "") || 0) - (Date.parse(a.date || "") || 0));
+  const merged = dedupe(items).slice(0, limit);
 
   const format = (url.searchParams.get("format") || "json").toLowerCase();
   const etag = await weakEtag(JSON.stringify({ items: merged, sources }));
@@ -930,8 +932,10 @@ async function parseCached(xml: string, origin: string, ctx: ExecutionContext): 
     if (hit) return await hit.json<NewsItem[]>();
   } catch { /* treat as a miss */ }
   const items = parseNewest(xml);
-  const stored = new Response(JSON.stringify(items), { headers: { "cache-control": `max-age=${PARSED_TTL_S}` } });
-  ctx.waitUntil(caches.default.put(key, stored).catch(() => {}));
+  if (items.length * (items[0]?.source.length ?? 0) <= PARSED_MAX_SOURCE_CHARS) {
+    const stored = new Response(JSON.stringify(items), { headers: { "cache-control": `max-age=${PARSED_TTL_S}` } });
+    ctx.waitUntil(caches.default.put(key, stored).catch(() => {}));
+  }
   return items;
 }
 

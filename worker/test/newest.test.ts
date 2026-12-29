@@ -35,6 +35,20 @@ describe("parseNewest", () => {
     expect(parseNewest(xml, 3)).toEqual(parseFeed(xml).slice(0, 3));
   });
 
+  it("needs a readable date on every dropped entry, not one per entry on average", () => {
+    const twice = item(1, `<updated>${day(2)}</updated>`);
+    const newer = (tag: string) => `<item><title>n</title><link>https://x.test/n</link>${tag}</item>`;
+    const top = [item(9), item(8), item(7)];
+    for (const tag of [
+      `<pubDate><![CDATA[${day(30)}]]></pubDate>`,
+      `<pubDate >${day(30)}</pubDate>`,
+      `<a10:updated xmlns:a10="a">${new Date(day(30)).toISOString()}</a10:updated>`,
+    ]) {
+      expect(links(rss([...top, twice, newer(tag)]))).toHaveLength(5);
+    }
+    expect(links(rss([...top, twice, newer("<pubDate>soon</pubDate>")]))).toHaveLength(5);
+  });
+
   it("cuts Atom and leaves JSON Feed alone", () => {
     const atom = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>A</title>${range(9, 1)
       .map((n) => `<entry><title>t${n}</title><link href="https://x.test/${n}"/><updated>2026-01-0${n}T00:00:00Z</updated></entry>`)
@@ -46,6 +60,24 @@ describe("parseNewest", () => {
     });
     expect(links(atom)).toEqual(["9", "8", "7"]);
     expect(links(json)).toHaveLength(9);
+  });
+});
+
+describe("merge", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the newest copy of a link shared by two feeds, whatever the request order", async () => {
+    vi.stubGlobal("caches", { default: { match: async () => undefined, put: async () => undefined } });
+    const feed = (date: string) =>
+      rss([`<item><title>${date}</title><link>https://x.test/same</link><pubDate>${date}</pubDate></item>`]);
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) =>
+      new Response(feed(String(input).includes("old") ? day(1) : day(2)))));
+    const ctx = { waitUntil: () => {} } as unknown as ExecutionContext;
+    for (const feeds of ["https://old.test/f,https://new.test/f", "https://new.test/f,https://old.test/f"]) {
+      const url = new URL(`https://worker.test/?feeds=${feeds}`);
+      const body = await (await handleFeeds(new Request(url), url, {}, ctx)).json() as { items: { title: string }[] };
+      expect(body.items.map((it) => it.title)).toEqual([day(2)]);
+    }
   });
 });
 
