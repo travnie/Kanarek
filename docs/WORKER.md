@@ -148,6 +148,8 @@ The app's default feed list and the Worker's `DEFAULT_FEEDS` must remain synchro
 - Only HTTP and HTTPS source URLs are accepted.
 - Feed, page, and article reads are bounded by byte, timeout, redirect, and item limits.
 - One failed source is isolated from the remaining feed batch.
+- `news.google.com` blocks Workers, so it is reported as `error` without a request. A single-feed call then gets
+  502 and the app downloads the feed itself; the Worker's merged default output lacks it.
 - Clean-reader hosts use an exact allowlist.
 - Scraping does not use a headless browser.
 

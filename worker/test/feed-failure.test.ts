@@ -86,6 +86,19 @@ describe("feed refresh failure contract", () => {
     expect(cache.put).toHaveBeenCalledTimes(1);
   });
 
+  it("fails Google News without fetching it, so the app can fetch it itself", async () => {
+    cacheStub();
+    const fetchStub = vi.fn(async () => new Response(GOOD_RSS, { status: 200 }));
+    vi.stubGlobal("fetch", fetchStub);
+    const { ctx } = context();
+    const url = new URL(`https://worker.test/?feeds=${encodeURIComponent("https://news.google.com./atom?hl=pl")}`);
+
+    const response = await handleFeeds(new Request(url), url, {}, ctx);
+
+    expect(response.status).toBe(502);
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+
   it("keeps a genuinely empty successful feed as a 200", async () => {
     const cache = cacheStub();
     const emptyRss = `<?xml version="1.0"?><rss version="2.0"><channel><title>Empty</title></channel></rss>`;
