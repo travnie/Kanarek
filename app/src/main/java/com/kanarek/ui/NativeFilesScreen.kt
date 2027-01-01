@@ -225,6 +225,7 @@ private class FileOperations(
 
     fun abandonPicker() {
         workspace.takeExportSource()
+        workspace.unfinishedExport = false
         message = R.string.files_export_failed
     }
 

@@ -149,8 +149,9 @@ class HomeActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(STATE_PAGE, visiblePage)
-        outState.putBoolean(STATE_PENDING_SHARES, queuedFiles.isNotEmpty() || parsingShares > 1 ||
-            (parsingShares > 0 && inboundFile.value != null))
+        // Only the current Intent can be replayed; pending deliveries are session-owned.
+        outState.putBoolean(STATE_PENDING_SHARES, queuedFiles.isNotEmpty() ||
+            parsingShares > 0 || inboundFile.value != null)
         super.onSaveInstanceState(outState)
     }
 
