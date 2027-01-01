@@ -89,6 +89,7 @@ class HomeActivity : ComponentActivity() {
                     } ?: return@withLock
                     if (inboundFile.value == null) inboundFile.value = parsed
                     else queuedFiles.addLast(parsed)
+                    visiblePage = PAGE_TOOLS
                     requestedPage.intValue = PAGE_TOOLS
                 }
             } finally {
@@ -100,7 +101,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        requestedPage.intValue = (savedInstanceState?.getInt(STATE_PAGE)
+        requestedPage.intValue = (savedInstanceState?.takeIf { it.containsKey(STATE_PAGE) }?.getInt(STATE_PAGE)
             ?: intent?.getIntExtra(EXTRA_PAGE, PAGE_READER) ?: PAGE_READER).coerceIn(PAGE_READER, PAGE_TOOLS)
         visiblePage = requestedPage.intValue
         if (savedInstanceState?.getBoolean(STATE_PENDING_SHARES) == true) {
@@ -157,6 +158,7 @@ class HomeActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         requestedPage.intValue = intent.getIntExtra(EXTRA_PAGE, requestedPage.intValue).coerceIn(PAGE_READER, PAGE_TOOLS)
+        if (intent.hasExtra(EXTRA_PAGE)) visiblePage = requestedPage.intValue
         if (ScanTileToken.consume(intent.getStringExtra(EXTRA_SCAN_TOKEN))) scanRequest.intValue++
         receiveExternalFile(intent)
         setIntent(intent)

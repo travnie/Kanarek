@@ -26,6 +26,17 @@ class FilePreviewsTest {
         assertNull(FilePreviews.inspect(byteArrayOf(65, 0xff.toByte()), true).text)
     }
 
+    @Test fun rejectsImpossibleIncompleteUtf8Sequences() {
+        for (invalid in listOf(
+            byteArrayOf(0xe0.toByte(), 0x80.toByte()),
+            byteArrayOf(0xed.toByte(), 0xa0.toByte()),
+            byteArrayOf(0xf0.toByte(), 0x80.toByte(), 0x80.toByte()),
+            byteArrayOf(0xf4.toByte(), 0x90.toByte()),
+        )) {
+            assertNull(FilePreviews.inspect(invalid, true).text)
+        }
+    }
+
     @Test fun boundsHexOutput() {
         val preview = FilePreviews.inspect(ByteArray(FilePreviews.PREFIX_BYTES), true)
         assertEquals(512, preview.hex.split(' ', '\n').size)

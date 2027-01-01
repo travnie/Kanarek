@@ -47,6 +47,7 @@ import com.kanarek.files.NativeInspection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 
 internal class FilesWorkspace(
@@ -150,6 +151,9 @@ private class FileOperations(
         if (source == null) return
         try {
             inspection = NativeFiles.inspect(context.contentResolver, source)
+        } catch (_: TimeoutCancellationException) {
+            failure = true
+            message = R.string.files_io_timeout
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -179,6 +183,8 @@ private class FileOperations(
         hashJob = scope.launch {
             try {
                 hash = NativeFiles.sha256(context.contentResolver, source)
+            } catch (_: TimeoutCancellationException) {
+                message = R.string.files_io_timeout
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -222,6 +228,8 @@ private class FileOperations(
                 NativeFiles.copy(context.contentResolver, input, destination)
                 workspace.unfinishedExport = false
                 message = R.string.files_saved
+            } catch (_: TimeoutCancellationException) {
+                message = R.string.files_export_failed
             } catch (cancelled: CancellationException) {
                 message = R.string.files_export_failed
                 throw cancelled

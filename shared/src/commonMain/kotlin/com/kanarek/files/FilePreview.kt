@@ -73,7 +73,17 @@ object FilePreviews {
             in 0xf0..0xf4 -> 4
             else -> 0
         }
-        return width > trim && (1 until trim).all { (bytes[offset + it].toInt() and 0xc0) == 0x80 }
+        if (width <= trim) return false
+        if (trim > 1 && !validSecondByte(lead, bytes[offset + 1].toInt() and 255)) return false
+        return (2 until trim).all { (bytes[offset + it].toInt() and 0xc0) == 0x80 }
+    }
+
+    private fun validSecondByte(lead: Int, next: Int): Boolean = next in when (lead) {
+        0xe0 -> 0xa0..0xbf
+        0xed -> 0x80..0x9f
+        0xf0 -> 0x90..0xbf
+        0xf4 -> 0x80..0x8f
+        else -> 0x80..0xbf
     }
 
     private fun hex(bytes: ByteArray): String = buildString {

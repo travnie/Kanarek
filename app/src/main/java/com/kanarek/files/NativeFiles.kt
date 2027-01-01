@@ -13,6 +13,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -143,15 +144,17 @@ internal object NativeFiles {
     internal suspend fun copyStream(input: InputStream, output: OutputStream) =
         consume(input) { bytes, count -> output.write(bytes, 0, count) }
 
+    private const val CHUNK_TIMEOUT_MS = 30_000L
+
     private suspend fun consume(input: InputStream, accept: (ByteArray, Int) -> Unit) {
         val buffer = ByteArray(64 * 1024)
         while (true) {
             currentCoroutineContext().ensureActive()
-            val count = runInterruptible { input.read(buffer) }
+            val count = withTimeout(CHUNK_TIMEOUT_MS) { runInterruptible { input.read(buffer) } }
             if (count < 0) return
             if (count == 0) throw IOException("No stream progress")
             currentCoroutineContext().ensureActive()
-            runInterruptible { accept(buffer, count) }
+            withTimeout(CHUNK_TIMEOUT_MS) { runInterruptible { accept(buffer, count) } }
         }
     }
 
@@ -160,7 +163,7 @@ internal object NativeFiles {
         var used = 0
         while (used < limit) {
             currentCoroutineContext().ensureActive()
-            val count = runInterruptible { input.read(buffer, used, limit - used) }
+            val count = withTimeout(CHUNK_TIMEOUT_MS) { runInterruptible { input.read(buffer, used, limit - used) } }
             if (count < 0) break
             if (count == 0) throw IOException("No stream progress")
             used += count

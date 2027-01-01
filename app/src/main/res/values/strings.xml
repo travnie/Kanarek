@@ -243,4 +243,5 @@
     <string name="files_truncated">File exceeds preview limit.</string>
     <string name="files_attachment_count">%1$d attached files</string>
     <string name="files_pending_shares">Some pending shares may have been lost during recreation; share missing files again.</string>
+    <string name="files_io_timeout">File provider did not respond in time. Reopen the file or try another provider.</string>
 </resources>
