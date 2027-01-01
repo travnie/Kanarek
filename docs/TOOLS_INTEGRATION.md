@@ -2,6 +2,10 @@
 
 **Tools** destination embeds Codebench, Docbench and Streambench; upstream web products and their Workers stay in [travnie/twojstar/benches](https://github.com/travnie/twojstar/tree/main/benches). Implementation guide, not an unmerged-PR plan.
 
+## Planned native direction
+
+[Native Files research and implementation plan](NATIVE_FILES_PLAN.md) and [Device/API integration plan](DEVICE_API_PLAN.md) describe the proposed Android-owned workshop. Those plans do not change current behavior or Bench ownership; this document continues to describe the shipped integration.
+
 ## What works
 
 | Tool | Purpose | Native integration |
