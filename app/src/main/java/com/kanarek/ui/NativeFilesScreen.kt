@@ -54,10 +54,12 @@ internal class FilesWorkspace(
     private val savedUris: MutableState<ArrayList<String>>,
     private val selectedKey: MutableState<String?>,
     private val exportPending: MutableState<Boolean>,
+    private val pendingSourceKey: MutableState<String?> = mutableStateOf(null),
 ) {
     // Shared text stays in memory; no document content in saved-instance bundles.
     private var inlineFiles by mutableStateOf<List<NativeFile>>(emptyList())
     var unfinishedExport by exportPending
+    val hasPendingExport get() = pendingSourceKey.value != null
     var revision by mutableStateOf(0)
         private set
     val sources: List<NativeFile>
@@ -101,6 +103,17 @@ internal class FilesWorkspace(
         if (selectedKey.value == key(source)) selectedKey.value = null
     }
 
+    fun beginExport(source: NativeFile) {
+        pendingSourceKey.value = key(source)
+        unfinishedExport = true
+    }
+
+    fun takeExportSource(): NativeFile? {
+        val pending = pendingSourceKey.value
+        pendingSourceKey.value = null
+        return sources.firstOrNull { key(it) == pending }
+    }
+
     fun clear() {
         savedUris.value = arrayListOf()
         selectedKey.value = null
@@ -115,7 +128,10 @@ internal fun rememberFilesWorkspace(): FilesWorkspace {
     val uris = rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val selection = rememberSaveable { mutableStateOf<String?>(null) }
     val exportPending = rememberSaveable { mutableStateOf(false) }
-    return remember(uris, selection, exportPending) { FilesWorkspace(uris, selection, exportPending) }
+    val pendingSourceKey = rememberSaveable { mutableStateOf<String?>(null) }
+    return remember(uris, selection, exportPending, pendingSourceKey) {
+        FilesWorkspace(uris, selection, exportPending, pendingSourceKey)
+    }
 }
 
 private class FileOperations(
@@ -127,7 +143,7 @@ private class FileOperations(
         private set
     var failure by mutableStateOf(false)
         private set
-    var message by mutableStateOf<Int?>(if (workspace.unfinishedExport) R.string.files_export_failed else null)
+    var message by mutableStateOf<Int?>(if (workspace.unfinishedExport && !workspace.hasPendingExport) R.string.files_export_failed else null)
         private set
     var hash by mutableStateOf<String?>(null)
         private set
@@ -135,9 +151,8 @@ private class FileOperations(
     private var copyJob by mutableStateOf<Job?>(null)
     private var inspectedSource by mutableStateOf<NativeFile?>(null)
     private var inspectedRevision by mutableStateOf(-1)
-    private var exportSource by mutableStateOf<NativeFile?>(null)
     val running get() = hashJob != null || copyJob != null
-    val busy get() = running || exportSource != null
+    val busy get() = running || workspace.hasPendingExport
 
     fun matches(source: NativeFile?, revision: Int) = inspectedSource == source && inspectedRevision == revision
 
@@ -194,8 +209,7 @@ private class FileOperations(
     }
 
     fun requestSave(source: NativeFile, info: NativeInspection, launch: (Intent) -> Unit) {
-        exportSource = source
-        workspace.unfinishedExport = true
+        workspace.beginExport(source)
         try {
             launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -203,15 +217,19 @@ private class FileOperations(
                 putExtra(Intent.EXTRA_TITLE, info.metadata.name)
             })
         } catch (_: Exception) {
-            exportSource = null
+            workspace.takeExportSource()
             workspace.unfinishedExport = false
             message = R.string.files_export_failed
         }
     }
 
+    fun abandonPicker() {
+        workspace.takeExportSource()
+        message = R.string.files_export_failed
+    }
+
     fun receiveSave(result: ActivityResult) {
-        val input = exportSource
-        exportSource = null
+        val input = workspace.takeExportSource()
         if (result.resultCode == Activity.RESULT_CANCELED) {
             workspace.unfinishedExport = false
             return
@@ -295,6 +313,11 @@ internal fun NativeFilesScreen(workspace: FilesWorkspace, modifier: Modifier, on
             )
         }
         operations.message?.let { item { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+        if (workspace.hasPendingExport && !operations.running) {
+            item {
+                TextButton(onClick = operations::abandonPicker) { Text(stringResource(R.string.open_with_cancel)) }
+            }
+        }
         if (operations.running) {
             item {
                 CircularProgressIndicator()

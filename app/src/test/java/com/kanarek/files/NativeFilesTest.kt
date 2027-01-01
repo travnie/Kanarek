@@ -94,6 +94,23 @@ class NativeFilesTest {
         assertTrue(restored.unfinishedExport)
     }
 
+    @Test fun pendingSaveRestoresOriginalUriNotCurrentSelection() {
+        val uris = mutableStateOf(arrayListOf<String>())
+        val selection = mutableStateOf<String?>(null)
+        val pendingExport = mutableStateOf(false)
+        val pendingKey = mutableStateOf<String?>(null)
+        val first = FilesWorkspace(uris, selection, pendingExport, pendingKey)
+        val secondUri = Uri.parse("content://example.test/second")
+        assertTrue(first.add(listOf(oneUri, secondUri)))
+        first.beginExport(NativeFile(oneUri))
+        first.select(NativeFile(secondUri))
+        val restored = FilesWorkspace(uris, selection, pendingExport, pendingKey)
+        assertTrue(restored.hasPendingExport)
+        assertEquals(NativeFile(oneUri), restored.takeExportSource())
+        assertFalse(restored.hasPendingExport)
+        assertEquals(NativeFile(secondUri), restored.selected)
+    }
+
     @Test fun newDestinationMustBeEmptyRegularAndNotTheSourceInode() {
         val source = FileIdentity(1, 100)
         val distinct = FileIdentity(1, 101)

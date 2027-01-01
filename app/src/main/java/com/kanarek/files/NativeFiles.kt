@@ -98,7 +98,7 @@ internal object NativeFiles {
                 val asset = resolver.openAssetFileDescriptor(sourceUri, "r")
                     ?: throw IOException("Unreadable source")
                 asset.use {
-                    val sourceStat = runCatching { Os.fstat(it.parcelFileDescriptor.fileDescriptor) }.getOrNull()
+                    val sourceStat = Os.fstat(it.parcelFileDescriptor.fileDescriptor)
                     it.createInputStream().use { input -> copyToNewDocument(resolver, destination, input, sourceStat) }
                 }
             } else {
