@@ -69,10 +69,12 @@ internal class FilesWorkspace(
         get() = sources.firstOrNull { key(it) == selectedKey.value }
 
     fun add(uris: List<Uri>): Boolean {
-        if (uris.any { !NativeFiles.allowed(it) }) return false
+        if (uris.isEmpty() || uris.any { !NativeFiles.allowed(it) }) return false
         val merged = (savedUris.value + uris.map(Uri::toString)).distinct()
         if (merged.size + inlineFiles.size > MAX_WORKSPACE_FILES) return false
         savedUris.value = ArrayList(merged)
+        // Reopening an existing URI can renew a temporary permission; select and
+        // reinspect it instead of treating a valid duplicate as a limit error.
         uris.firstOrNull()?.let { selectedKey.value = it.toString() }
         revision++
         return true
@@ -156,6 +158,12 @@ private class FileOperations(
 
     fun matches(source: NativeFile?, revision: Int) = inspectedSource == source && inspectedRevision == revision
 
+    private fun clearTransientMessage() {
+        message = if (workspace.unfinishedExport && !workspace.hasPendingExport && copyJob == null) {
+            R.string.files_export_failed
+        } else null
+    }
+
     suspend fun inspect(source: NativeFile?, revision: Int) {
         hashJob?.cancel()
         inspectedSource = source
@@ -163,6 +171,7 @@ private class FileOperations(
         inspection = null
         hash = null
         failure = false
+        clearTransientMessage()
         if (source == null) return
         try {
             inspection = NativeFiles.inspect(context.contentResolver, source)
@@ -185,7 +194,8 @@ private class FileOperations(
     }
 
     fun receiveFiles(uris: List<Uri>) {
-        if (uris.isNotEmpty() && !workspace.add(uris)) message = R.string.files_limit
+        if (uris.isEmpty()) return
+        if (workspace.add(uris)) clearTransientMessage() else message = R.string.files_limit
     }
 
     fun cancel() {
@@ -194,10 +204,12 @@ private class FileOperations(
     }
 
     fun computeHash(source: NativeFile) {
+        clearTransientMessage()
         hash = null
         hashJob = scope.launch {
             try {
                 hash = NativeFiles.sha256(context.contentResolver, source)
+                clearTransientMessage()
             } catch (_: TimeoutCancellationException) {
                 message = R.string.files_io_timeout
             } catch (cancelled: CancellationException) {
@@ -209,6 +221,7 @@ private class FileOperations(
     }
 
     fun requestSave(source: NativeFile, info: NativeInspection, launch: (Intent) -> Unit) {
+        clearTransientMessage()
         workspace.beginExport(source)
         try {
             launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {

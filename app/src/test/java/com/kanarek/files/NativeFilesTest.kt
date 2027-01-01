@@ -54,6 +54,35 @@ class NativeFilesTest {
         assertNull(IncomingBenchFiles.fromIntent(intent, resolver))
     }
 
+    @Test fun nullStreamUsesValidClipData() {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = textMime
+            putExtra(Intent.EXTRA_STREAM, null as Uri?)
+            clipData = ClipData.newRawUri("file", oneUri)
+        }
+        assertEquals(listOf(oneUri), IncomingBenchFiles.fromIntent(intent, resolver)?.attachmentUris)
+    }
+
+    @Test fun wrongTypedStreamDoesNotHideMalformedAttachment() {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = textMime
+            putExtra(Intent.EXTRA_STREAM, "file:///private.txt")
+            clipData = ClipData.newRawUri("file", oneUri)
+        }
+        assertNull(IncomingBenchFiles.fromIntent(intent, resolver))
+    }
+
+    @Test fun reselectingExistingUriRefreshesInspectionRatherThanAddingDuplicate() {
+        val workspace = FilesWorkspace(mutableStateOf(arrayListOf()), mutableStateOf(null), mutableStateOf(false))
+        assertTrue(workspace.add(listOf(oneUri)))
+        val revision = workspace.revision
+        assertTrue(workspace.add(listOf(oneUri)))
+        assertEquals(listOf(NativeFile(oneUri)), workspace.sources)
+        assertEquals(NativeFile(oneUri), workspace.selected)
+        assertTrue(workspace.revision > revision)
+        assertFalse(workspace.add(emptyList()))
+    }
+
     @Test fun preservesPlainTextWithoutAttachment() {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = textMime

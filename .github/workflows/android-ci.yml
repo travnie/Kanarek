@@ -169,6 +169,9 @@ jobs:
           name: kanarek-debug-apk
           path: apk
 
+      - name: Test offline Docbench selector
+        run: python3 .github/scripts/test_tap_docbench.py
+
       - name: Launch on emulator
         # aistee's composite action: KVM + cached AVD snapshot.
         uses: travnie/aistee/.github/actions/run-android-emulator@e80b60372bd4ece03b970fe6ee6220126f64093c

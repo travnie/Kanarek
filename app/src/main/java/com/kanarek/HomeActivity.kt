@@ -57,8 +57,6 @@ import com.kanarek.ui.theme.KanarekTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * The app's one window: the news reader, radio/TV player and tools live as pages
@@ -74,24 +72,28 @@ class HomeActivity : ComponentActivity() {
     private val consumedScanRequest = mutableIntStateOf(0)
     private val inboundFile = mutableStateOf<IncomingBenchFile?>(null)
     private val queuedFiles = ArrayDeque<IncomingBenchFile>()
-    private val ingressMutex = Mutex()
     private var parsingShares = 0
 
     private fun receiveExternalFile(external: Intent?) {
         if (external?.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
         // Content providers are untrusted and may be slow. Never query on the UI thread.
+        val arrival = IncomingBenchFiles.reserveShareId()
         parsingShares++
         lifecycleScope.launch {
             try {
-                ingressMutex.withLock {
-                    val parsed = withContext(Dispatchers.IO) {
-                        IncomingBenchFiles.fromIntent(external, contentResolver)
-                    } ?: return@withLock
-                    if (inboundFile.value == null) inboundFile.value = parsed
-                    else queuedFiles.addLast(parsed)
-                    visiblePage = PAGE_TOOLS
-                    requestedPage.intValue = PAGE_TOOLS
+                val parsed = withContext(Dispatchers.IO) {
+                    IncomingBenchFiles.fromIntent(external, contentResolver, arrival)
+                } ?: return@launch
+                // Main-thread queue updates only. A stalled provider must not block
+                // unrelated shares; preserve arrival order among ready queued deliveries.
+                if (inboundFile.value == null) {
+                    inboundFile.value = parsed
+                } else {
+                    val index = queuedFiles.indexOfFirst { it.id > parsed.id }
+                    if (index < 0) queuedFiles.addLast(parsed) else queuedFiles.add(index, parsed)
                 }
+                visiblePage = PAGE_TOOLS
+                requestedPage.intValue = PAGE_TOOLS
             } finally {
                 parsingShares--
             }

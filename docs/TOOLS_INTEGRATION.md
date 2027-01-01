@@ -27,7 +27,7 @@ Third page sits in the existing Compose navigation. Playback stays in Kanarek's 
 
 ## Files and exports
 
-- Android `ACTION_VIEW` / `ACTION_SEND` / `ACTION_SEND_MULTIPLE` imports use temporary URI grants and a native chooser. Files is available alongside existing Bench destinations; multiple attachments route to Files only. All attachment locations checked; any non-content URI rejected; text-only fallback only with no attachments.
+- Android `ACTION_VIEW` / `ACTION_SEND` / `ACTION_SEND_MULTIPLE` imports use temporary URI grants and a native chooser. Files is available alongside existing Bench destinations; multiple attachments route to Files only. All attachment locations checked; any non-content URI rejected; text-only fallback only with no attachments. Null single-stream extras permit ClipData fallback; malformed non-null extras fail closed. Provider metadata queries are independent; ready queued shares retain arrival order, but a stalled provider cannot block other deliveries.
 - Bench imports are read-only and limited to **4 MiB**; plain-text shares are accepted. File types route to the corresponding Bench, with a user choice for ambiguous files such as M3U or XML.
 - After the user selects a destination, a bounded import script is injected via `evaluateJavascript` only into that Bench's trusted bundled or hosted HTTPS origin. Hosted pages may make their own network requests; this does not guarantee local-only handling.
 - Bundled Blob exports use a chunked receiver with a **32 MiB** limit and `ACTION_CREATE_DOCUMENT`. The user picks where to save; the source URI is not silently overwritten.
