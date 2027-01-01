@@ -82,6 +82,7 @@ Comparable engines per capability; dates from GitHub metadata in 2026 unless oth
 ### Cross-ecosystem scouts (npm, PyPI, packages)
 
 Non-Android artifacts are **not** Android dependencies unless their runtime and license pass an actual build. Useful portable algorithms, benchmarks and fixtures:
+
 - npm: [pdf-lib fork @pdfme/pdf-lib](https://www.npmjs.com/package/@pdfme/pdf-lib), [fflate](https://github.com/101arrowz/fflate) MIT Dec 7, [zip.js](https://github.com/gildas-lormeau/zip.js) BSD-3-Clause Dec 31, [mediainfo.js](https://www.npmjs.com/package/mediainfo.js), [file-type](https://www.npmjs.com/package/file-type). Oracle for parity with web, not automatic ports; JS/PDF.js headless fallback only when it demonstrably adds value.
 - PyPI: [pikepdf](https://pypi.org/project/pikepdf/) active (latest registry result published Dec 31), QPDF wrapper; splits/recovery/metadata oracle, available desktop binary wheels do not imply Android wheel. [Mutagen](https://pypi.org/project/mutagen/), [Pillow](https://pypi.org/project/Pillow/), [PyMuPDF](https://pypi.org/project/PyMuPDF/) (AGPL/commercial), [python-magic](https://pypi.org/project/python-magic/) follow-up package/license/Android ABI checks; Mutagen PyPI June 25 2026 release, GPL-2.0-or-later: oracle only absent license decision. Use desktop fixtures before considering Chaquopy.
 - Maven Central / Google Maven: first verify resolved candidates, minSdk, release artifact metadata, dependency count, manifest permissions and APK size. No JitPack fork adoption on claims alone.
