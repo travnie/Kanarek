@@ -95,6 +95,8 @@ internal enum class Bench(
     STREAM("Streambench", R.string.tools_streambench_description, "https://streambench.travny.workers.dev", Icons.Filled.Tv, BenchKind.STREAM),
 }
 
+private const val NATIVE_FILES = "FILES"
+
 private data class ModeFile(
     val source: IncomingBenchFile,
     val target: BenchFileTarget,
@@ -116,6 +118,7 @@ private class ToolsState(selectedState: MutableState<String?>, hostedState: Muta
     var scanned by mutableStateOf<ScanPayload?>(null)
 
     val selected get() = Bench.entries.firstOrNull { it.name == selectedKey }
+    val filesSelected get() = selectedKey == NATIVE_FILES
 }
 
 private class ToolsActions(
@@ -132,6 +135,13 @@ private class ToolsActions(
         state.hostedLoading = state.useHosted
         state.modeNotice = null
         state.selectedKey = bench.name
+    }
+
+    fun selectFiles() {
+        state.selectedKey = NATIVE_FILES
+        state.useHosted = false
+        state.hostedLoading = false
+        state.modeNotice = null
     }
 
     fun selectScanBench() {
@@ -271,6 +281,7 @@ internal fun ToolsScreen(
     onScanRequestConsumed: (Int) -> Unit,
     inboundFile: IncomingBenchFile?,
     onFileHandled: (Long) -> Unit,
+    workspace: FilesWorkspace,
 ) {
     val context = LocalContext.current
     val bundledBenches = remember(context) {
@@ -286,14 +297,17 @@ internal fun ToolsScreen(
         onFileHandled,
     )
     val selected = state.selected
+    val limitMessage = stringResource(R.string.files_limit)
 
     ToolsEffects(state, actions, selected, isActive, pendingScanRequest, inboundFile)
     Scaffold(
         topBar = { BenchTopBar(state, selected, bundledBenches, onMenu, actions::exit, actions::requestModeSwitch) },
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
-        if (selected == null) {
-            BenchList(bundledBenches, modifier, actions::selectBench)
+        if (state.filesSelected) {
+            if (isActive) NativeFilesScreen(workspace, modifier, actions::exit)
+        } else if (selected == null) {
+            BenchList(bundledBenches, modifier, actions::selectBench, actions::selectFiles)
         } else if (isActive) {
             BenchWebView(
                 bench = selected,
@@ -310,7 +324,15 @@ internal fun ToolsScreen(
             )
         }
     }
-    ToolsDialogs(state, actions, selected, isActive, inboundFile, bundledBenches, onFileHandled)
+    ToolsDialogs(state, actions, selected, isActive, inboundFile, bundledBenches, onFileHandled) { source ->
+        if (workspace.add(source)) {
+            actions.selectFiles()
+            onFileHandled(source.id)
+        } else {
+            state.fileError = limitMessage
+            onFileHandled(source.id)
+        }
+    }
 }
 
 @Composable
@@ -349,13 +371,14 @@ private fun BenchTopBar(
     onSwitch: () -> Unit,
 ) {
     TopAppBar(
-        title = { Text(selected?.label ?: stringResource(R.string.tools_title)) },
+        title = { Text(if (state.filesSelected) stringResource(R.string.files_title)
+            else selected?.label ?: stringResource(R.string.tools_title)) },
         navigationIcon = {
-            IconButton(onClick = if (selected == null) onMenu else onExit) {
+            IconButton(onClick = if (selected == null && !state.filesSelected) onMenu else onExit) {
                 Icon(
-                    if (selected == null) Icons.Filled.Menu else Icons.Filled.ArrowBack,
+                    if (selected == null && !state.filesSelected) Icons.Filled.Menu else Icons.Filled.ArrowBack,
                     contentDescription = stringResource(
-                        if (selected == null) R.string.menu else R.string.tools_back,
+                        if (selected == null && !state.filesSelected) R.string.menu else R.string.tools_back,
                     ),
                 )
             }
@@ -385,6 +408,7 @@ private fun BenchList(
     bundledBenches: Map<Bench, Boolean>,
     modifier: Modifier,
     onSelect: (Bench) -> Unit,
+    onFiles: () -> Unit,
 ) {
     val allBundled = bundledBenches.values.all { it }
     LazyColumn(
@@ -404,6 +428,16 @@ private fun BenchList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
+        }
+        item {
+            ElevatedCard(onClick = onFiles, modifier = Modifier.fillMaxWidth()) {
+                ListItem(
+                    leadingContent = { Icon(Icons.Filled.Description, contentDescription = null) },
+                    headlineContent = { Text(stringResource(R.string.files_title)) },
+                    supportingContent = { Text(stringResource(R.string.files_description)) },
+                    trailingContent = { Text(stringResource(R.string.tools_offline_badge)) },
+                )
+            }
         }
         items(Bench.entries) { bench ->
             ElevatedCard(onClick = { onSelect(bench) }, modifier = Modifier.fillMaxWidth()) {
@@ -432,6 +466,7 @@ private fun ToolsDialogs(
     inboundFile: IncomingBenchFile?,
     bundledBenches: Map<Bench, Boolean>,
     onFileHandled: (Long) -> Unit,
+    onNativeFiles: (IncomingBenchFile) -> Unit,
 ) {
     if (state.showSwitchConfirmation && selected != null) {
         AlertDialog(
@@ -459,7 +494,7 @@ private fun ToolsDialogs(
     }
     if (!isActive) return
     inboundFile?.takeIf { it.id != state.processingFileId }?.let { source ->
-        BenchIncomingDialog(source, bundledBenches, onFileHandled, actions::selectFileTarget)
+        BenchIncomingDialog(source, bundledBenches, onFileHandled, actions::selectFileTarget, onNativeFiles)
     }
     if (state.openingFile) {
         AlertDialog(
@@ -493,17 +528,21 @@ private fun BenchIncomingDialog(
     bundledBenches: Map<Bench, Boolean>,
     onFileHandled: (Long) -> Unit,
     onSelect: (IncomingBenchFile, BenchFileTarget, Boolean) -> Unit,
+    onNativeFiles: (IncomingBenchFile) -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = { onFileHandled(source.id) },
         title = { Text(stringResource(R.string.open_with_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(source.filename)
+                Text(if (source.attachmentUris.size > 1) stringResource(R.string.files_attachment_count, source.attachmentUris.size) else source.filename)
                 Text(stringResource(
                     if (bundledBenches.values.any { it }) R.string.open_with_offline_privacy
                     else R.string.open_with_privacy,
                 ))
+                TextButton(onClick = { onNativeFiles(source) }) {
+                    Text(stringResource(R.string.files_title))
+                }
                 IncomingBenchFiles.destinations(source).forEach { target ->
                     BenchImportTargetButtons(source, target, bundledBenches, onSelect)
                 }

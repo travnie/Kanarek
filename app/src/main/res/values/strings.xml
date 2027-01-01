@@ -221,4 +221,27 @@
     <string name="open_with_failed">Could not hand over this file. You can open it manually with the Bench file picker.</string>
     <string name="open_with_too_large">File is larger than 4 MB. Open it with the Bench file picker.</string>
     <string name="open_with_failed_title">File not imported</string>
+    <string name="files_title">Files</string>
+    <string name="files_description">Inspect files locally, preview bytes and text, hash, save and share copies.</string>
+    <string name="files_session">Session only. Files remain at their providers; expired access requires reopening. Shared text is not restored after recreation.</string>
+    <string name="files_open">Open files</string>
+    <string name="files_clear">Clear list</string>
+    <string name="files_remove">Remove</string>
+    <string name="files_limit">Select up to 32 files with valid content access.</string>
+    <string name="files_shared_text">Shared text</string>
+    <string name="files_unreadable">Cannot read file. Reopen it or check provider access.</string>
+    <string name="files_export_failed">Copy not confirmed. The destination may be empty or incomplete; check or remove it.</string>
+    <string name="files_saved">Copy saved</string>
+    <string name="files_size">Reported size: %1$d bytes</string>
+    <string name="files_unknown_size">Size unknown</string>
+    <string name="files_reported_type">Provider MIME: %1$s</string>
+    <string name="files_detected_type">Header / text hint: %1$s</string>
+    <string name="files_save_copy">Save copy</string>
+    <string name="files_share">Share</string>
+    <string name="files_text_preview">UTF-8 preview (first 16 KiB)</string>
+    <string name="files_hex_preview">Hex preview (first 512 bytes)</string>
+    <string name="files_truncated">File exceeds preview limit.</string>
+    <string name="files_attachment_count">%1$d attached files</string>
+    <string name="files_pending_shares">Some pending shares may have been lost during recreation; share missing files again.</string>
+    <string name="files_io_timeout">File provider did not respond in time. Reopen the file or try another provider.</string>
 </resources>

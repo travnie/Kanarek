@@ -52,6 +52,7 @@ import com.kanarek.data.SettingsStore
 import com.kanarek.ui.PlayerScreen
 import com.kanarek.ui.ReaderScreen
 import com.kanarek.ui.ToolsScreen
+import com.kanarek.ui.rememberFilesWorkspace
 import com.kanarek.ui.theme.KanarekTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -66,28 +67,48 @@ import kotlinx.coroutines.withContext
  */
 class HomeActivity : ComponentActivity() {
     private val requestedPage = mutableIntStateOf(PAGE_READER)
+    private var visiblePage = PAGE_READER
     private val scanRequest = mutableIntStateOf(0)
     private val consumedScanRequest = mutableIntStateOf(0)
     private val inboundFile = mutableStateOf<IncomingBenchFile?>(null)
     private val queuedFiles = ArrayDeque<IncomingBenchFile>()
+    private var parsingShares = 0
 
     private fun receiveExternalFile(external: Intent?) {
-        if (external?.action != Intent.ACTION_VIEW && external?.action != Intent.ACTION_SEND) return
+        if (external?.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
         // Content providers are untrusted and may be slow. Never query on the UI thread.
+        val arrival = IncomingBenchFiles.reserveShareId()
+        parsingShares++
         lifecycleScope.launch {
-            val parsed = withContext(Dispatchers.IO) {
-                IncomingBenchFiles.fromIntent(external, contentResolver)
-            } ?: return@launch
-            if (inboundFile.value == null) inboundFile.value = parsed
-            else queuedFiles.addLast(parsed)
-            requestedPage.intValue = PAGE_TOOLS
+            try {
+                val parsed = withContext(Dispatchers.IO) {
+                    IncomingBenchFiles.fromIntent(external, contentResolver, arrival)
+                } ?: return@launch
+                // Main-thread queue updates only. A stalled provider must not block
+                // unrelated shares; preserve arrival order among ready queued deliveries.
+                if (inboundFile.value == null) {
+                    inboundFile.value = parsed
+                } else {
+                    val index = queuedFiles.indexOfFirst { it.id > parsed.id }
+                    if (index < 0) queuedFiles.addLast(parsed) else queuedFiles.add(index, parsed)
+                }
+                visiblePage = PAGE_TOOLS
+                requestedPage.intValue = PAGE_TOOLS
+            } finally {
+                parsingShares--
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        requestedPage.intValue = (intent?.getIntExtra(EXTRA_PAGE, PAGE_READER) ?: PAGE_READER).coerceIn(PAGE_READER, PAGE_TOOLS)
+        requestedPage.intValue = (savedInstanceState?.takeIf { it.containsKey(STATE_PAGE) }?.getInt(STATE_PAGE)
+            ?: intent?.getIntExtra(EXTRA_PAGE, PAGE_READER) ?: PAGE_READER).coerceIn(PAGE_READER, PAGE_TOOLS)
+        visiblePage = requestedPage.intValue
+        if (savedInstanceState?.getBoolean(STATE_PENDING_SHARES) == true) {
+            android.widget.Toast.makeText(this, R.string.files_pending_shares, android.widget.Toast.LENGTH_LONG).show()
+        }
         if (ScanTileToken.consume(intent?.getStringExtra(EXTRA_SCAN_TOKEN))) {
             scanRequest.intValue++
         }
@@ -103,6 +124,7 @@ class HomeActivity : ComponentActivity() {
                     repository = repository,
                     themeMode = themeMode,
                     requestedPage = requestedPage.intValue,
+                    onPageChanged = { visiblePage = it },
                     pendingScanRequest = scanRequest.intValue.takeIf { it > consumedScanRequest.intValue } ?: 0,
                     inboundFile = inboundFile.value,
                     onFileHandled = { id ->
@@ -110,7 +132,7 @@ class HomeActivity : ComponentActivity() {
                             inboundFile.value = if (queuedFiles.isEmpty()) null else queuedFiles.removeFirst()
                             // Do not replay consumed VIEW/SEND intents after process recreation.
                             if (inboundFile.value == null &&
-                                intent?.action in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND)
+                                intent?.action in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
                             ) {
                                 setIntent(Intent(this, HomeActivity::class.java).apply {
                                     action = Intent.ACTION_MAIN
@@ -127,16 +149,27 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(STATE_PAGE, visiblePage)
+        // Only the current Intent can be replayed; pending deliveries are session-owned.
+        outState.putBoolean(STATE_PENDING_SHARES, queuedFiles.isNotEmpty() ||
+            parsingShares > 0 || inboundFile.value != null)
+        super.onSaveInstanceState(outState)
+    }
+
     // singleTop: a player-widget tap while the app is already open lands here, not in onCreate.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         requestedPage.intValue = intent.getIntExtra(EXTRA_PAGE, requestedPage.intValue).coerceIn(PAGE_READER, PAGE_TOOLS)
+        if (intent.hasExtra(EXTRA_PAGE)) visiblePage = requestedPage.intValue
         if (ScanTileToken.consume(intent.getStringExtra(EXTRA_SCAN_TOKEN))) scanRequest.intValue++
         receiveExternalFile(intent)
         setIntent(intent)
     }
 
     companion object {
+        private const val STATE_PENDING_SHARES = "kanarek.pendingShares"
+        private const val STATE_PAGE = "kanarek.visiblePage"
         const val EXTRA_PAGE = "com.kanarek.extra.PAGE"
         const val EXTRA_SCAN_TOKEN = "com.kanarek.extra.SCAN_TOKEN"
         const val PAGE_READER = 0
@@ -157,6 +190,7 @@ private fun HomeShell(
     repository: NewsRepository,
     themeMode: AppThemeMode,
     requestedPage: Int,
+    onPageChanged: (Int) -> Unit,
     pendingScanRequest: Int,
     onScanRequestConsumed: (Int) -> Unit,
     inboundFile: IncomingBenchFile?,
@@ -166,6 +200,8 @@ private fun HomeShell(
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val pagerState = rememberPagerState(initialPage = requestedPage) { PAGE_COUNT }
+    val workspace = rememberFilesWorkspace()
+    LaunchedEffect(pagerState.currentPage) { onPageChanged(pagerState.currentPage) }
 
     // External page requests (widget deep-link via onNewIntent) steer the pager.
     LaunchedEffect(requestedPage, pendingScanRequest, inboundFile?.id) {
@@ -317,6 +353,7 @@ private fun HomeShell(
                             onScanRequestConsumed = onScanRequestConsumed,
                             inboundFile = inboundFile,
                             onFileHandled = onFileHandled,
+                            workspace = workspace,
                         )
                 }
             }
