@@ -23,6 +23,9 @@ import java.security.MessageDigest
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class NativeFilesTest {
+    private val oneUri = Uri.parse("content://example.test/one")
+    private val textMime = "text/plain"
+    private val hello = "hello"
     private val resolver get() = RuntimeEnvironment.getApplication().contentResolver
 
     @Test fun streamBeyondBenchLimit() = runBlocking {
@@ -39,13 +42,13 @@ class NativeFilesTest {
 
     @Test fun rejectsNonContentAttachmentEvenWithTextFallback() {
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
+            type = textMime
             putExtra(Intent.EXTRA_TEXT, "not a fallback")
             data = Uri.parse("https://example.test/attachment")
         }
         assertNull(IncomingBenchFiles.fromIntent(intent, resolver))
         intent.data = null
-        intent.clipData = ClipData.newRawUri("file", Uri.parse("content://example.test/one")).apply {
+        intent.clipData = ClipData.newRawUri("file", oneUri).apply {
             addItem(ClipData.Item(Uri.parse("file:///private.txt")))
         }
         assertNull(IncomingBenchFiles.fromIntent(intent, resolver))
@@ -53,16 +56,16 @@ class NativeFilesTest {
 
     @Test fun preservesPlainTextWithoutAttachment() {
         val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "hello")
+            type = textMime
+            putExtra(Intent.EXTRA_TEXT, hello)
         }
         val result = checkNotNull(IncomingBenchFiles.fromIntent(intent, resolver))
-        assertEquals("hello", result.inlineText)
+        assertEquals(hello, result.inlineText)
         assertTrue(result.attachmentUris.isEmpty())
     }
 
     @Test fun multipleAttachmentsDeduplicatedAndNativeOnly() {
-        val one = Uri.parse("content://example.test/one")
+        val one = oneUri
         val two = Uri.parse("content://example.test/two")
         val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = "application/octet-stream"
@@ -79,14 +82,25 @@ class NativeFilesTest {
         val selection = mutableStateOf<String?>(null)
         val pendingExport = mutableStateOf(false)
         val first = FilesWorkspace(uris, selection, pendingExport)
-        val uri = Uri.parse("content://example.test/one")
+        val uri = oneUri
         assertTrue(first.add(listOf(uri)))
-        assertTrue(first.add(IncomingBenchFile(1, null, "shared-text.txt", "text/plain", 5, BenchFileTarget.DOC, "hello")))
+        assertTrue(first.add(IncomingBenchFile(1, null, "shared-text.txt", textMime, 5, BenchFileTarget.DOC, hello)))
+        assertTrue(first.add(IncomingBenchFile(2, null, "shared-text.txt", textMime, 5, BenchFileTarget.DOC, "world")))
+        assertEquals(3, first.sources.size)
         first.unfinishedExport = true
         val restored = FilesWorkspace(uris, selection, pendingExport)
         assertEquals(listOf(NativeFile(uri)), restored.sources)
         assertNull(restored.selected)
         assertTrue(restored.unfinishedExport)
+    }
+
+    @Test fun newDestinationMustBeEmptyRegularAndNotTheSourceInode() {
+        val source = FileIdentity(1, 100)
+        val distinct = FileIdentity(1, 101)
+        assertFalse(NativeFiles.isNewDestination(true, 0, source, source))
+        assertFalse(NativeFiles.isNewDestination(true, 1, source, distinct))
+        assertFalse(NativeFiles.isNewDestination(false, 0, source, distinct))
+        assertTrue(NativeFiles.isNewDestination(true, 0, source, distinct))
     }
 
     @Test fun blocksSameDocumentAndTreeAlias() {

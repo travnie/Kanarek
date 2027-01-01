@@ -52,10 +52,13 @@ import com.kanarek.data.SettingsStore
 import com.kanarek.ui.PlayerScreen
 import com.kanarek.ui.ReaderScreen
 import com.kanarek.ui.ToolsScreen
+import com.kanarek.ui.rememberFilesWorkspace
 import com.kanarek.ui.theme.KanarekTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The app's one window: the news reader, radio/TV player and tools live as pages
@@ -71,17 +74,26 @@ class HomeActivity : ComponentActivity() {
     private val consumedScanRequest = mutableIntStateOf(0)
     private val inboundFile = mutableStateOf<IncomingBenchFile?>(null)
     private val queuedFiles = ArrayDeque<IncomingBenchFile>()
+    private val ingressMutex = Mutex()
+    private var parsingShares = 0
 
     private fun receiveExternalFile(external: Intent?) {
         if (external?.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
         // Content providers are untrusted and may be slow. Never query on the UI thread.
+        parsingShares++
         lifecycleScope.launch {
-            val parsed = withContext(Dispatchers.IO) {
-                IncomingBenchFiles.fromIntent(external, contentResolver)
-            } ?: return@launch
-            if (inboundFile.value == null) inboundFile.value = parsed
-            else queuedFiles.addLast(parsed)
-            requestedPage.intValue = PAGE_TOOLS
+            try {
+                ingressMutex.withLock {
+                    val parsed = withContext(Dispatchers.IO) {
+                        IncomingBenchFiles.fromIntent(external, contentResolver)
+                    } ?: return@withLock
+                    if (inboundFile.value == null) inboundFile.value = parsed
+                    else queuedFiles.addLast(parsed)
+                    requestedPage.intValue = PAGE_TOOLS
+                }
+            } finally {
+                parsingShares--
+            }
         }
     }
 
@@ -91,6 +103,9 @@ class HomeActivity : ComponentActivity() {
         requestedPage.intValue = (savedInstanceState?.getInt(STATE_PAGE)
             ?: intent?.getIntExtra(EXTRA_PAGE, PAGE_READER) ?: PAGE_READER).coerceIn(PAGE_READER, PAGE_TOOLS)
         visiblePage = requestedPage.intValue
+        if (savedInstanceState?.getBoolean(STATE_PENDING_SHARES) == true) {
+            android.widget.Toast.makeText(this, R.string.files_pending_shares, android.widget.Toast.LENGTH_LONG).show()
+        }
         if (ScanTileToken.consume(intent?.getStringExtra(EXTRA_SCAN_TOKEN))) {
             scanRequest.intValue++
         }
@@ -133,6 +148,8 @@ class HomeActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(STATE_PAGE, visiblePage)
+        outState.putBoolean(STATE_PENDING_SHARES, queuedFiles.isNotEmpty() || parsingShares > 1 ||
+            (parsingShares > 0 && inboundFile.value != null))
         super.onSaveInstanceState(outState)
     }
 
@@ -146,6 +163,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val STATE_PENDING_SHARES = "kanarek.pendingShares"
         private const val STATE_PAGE = "kanarek.visiblePage"
         const val EXTRA_PAGE = "com.kanarek.extra.PAGE"
         const val EXTRA_SCAN_TOKEN = "com.kanarek.extra.SCAN_TOKEN"
@@ -177,6 +195,7 @@ private fun HomeShell(
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val pagerState = rememberPagerState(initialPage = requestedPage) { PAGE_COUNT }
+    val workspace = rememberFilesWorkspace()
     LaunchedEffect(pagerState.currentPage) { onPageChanged(pagerState.currentPage) }
 
     // External page requests (widget deep-link via onNewIntent) steer the pager.
@@ -329,6 +348,7 @@ private fun HomeShell(
                             onScanRequestConsumed = onScanRequestConsumed,
                             inboundFile = inboundFile,
                             onFileHandled = onFileHandled,
+                            workspace = workspace,
                         )
                 }
             }

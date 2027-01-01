@@ -2,11 +2,16 @@ package com.kanarek.files
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructStat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -16,8 +21,10 @@ import java.security.MessageDigest
 
 internal const val MAX_WORKSPACE_FILES = 32
 
-internal data class NativeFile(val uri: Uri?, val inlineText: String? = null)
+internal data class NativeFile(val uri: Uri?, val inlineText: String? = null, val inlineId: Long? = null)
 internal data class FileMetadata(val name: String, val mime: String?, val size: Long?)
+internal data class FileIdentity(val device: Long, val inode: Long)
+
 internal data class NativeInspection(
     val metadata: FileMetadata,
     val preview: FilePreview,
@@ -83,13 +90,47 @@ internal object NativeFiles {
         withContext(Dispatchers.IO) {
             require(allowed(destination))
             require(!sameDocument(source.uri, destination))
-            open(resolver, source).use { input ->
-                // CreateDocument returns a newly created document; never open the source for writing.
-                (resolver.openOutputStream(destination, "w") ?: throw IOException("Unwritable destination")).use {
-                    output -> copyStream(input, output)
+            // Non-truncating, regular, empty destination only. Some providers expose only
+            // write-only or non-seekable outputs; refuse instead of risking source contents.
+            val sourceUri = source.uri
+            if (sourceUri != null) {
+                val asset = resolver.openAssetFileDescriptor(sourceUri, "r")
+                    ?: throw IOException("Unreadable source")
+                asset.use {
+                    val sourceStat = runCatching { Os.fstat(it.parcelFileDescriptor.fileDescriptor) }.getOrNull()
+                    it.createInputStream().use { input -> copyToNewDocument(resolver, destination, input, sourceStat) }
                 }
+            } else {
+                open(resolver, source).use { copyToNewDocument(resolver, destination, it, null) }
             }
         }
+
+    private suspend fun copyToNewDocument(
+        resolver: ContentResolver,
+        destination: Uri,
+        input: InputStream,
+        sourceStat: StructStat?,
+    ) {
+        val descriptor = resolver.openFileDescriptor(destination, "rw")
+            ?: throw IOException("Unwritable destination")
+        descriptor.use {
+            val stat = Os.fstat(it.fileDescriptor)
+            val sourceIdentity = sourceStat?.takeIf { value -> OsConstants.S_ISREG(value.st_mode) }
+                ?.let { value -> FileIdentity(value.st_dev, value.st_ino) }
+            require(isNewDestination(
+                OsConstants.S_ISREG(stat.st_mode), stat.st_size, sourceIdentity,
+                FileIdentity(stat.st_dev, stat.st_ino),
+            ))
+            ParcelFileDescriptor.AutoCloseOutputStream(it).use { output -> copyStream(input, output) }
+        }
+    }
+
+    internal fun isNewDestination(
+        regular: Boolean,
+        size: Long,
+        source: FileIdentity?,
+        destination: FileIdentity,
+    ): Boolean = regular && size == 0L && source != destination
 
     internal fun sameDocument(source: Uri?, destination: Uri): Boolean {
         if (source == null) return false
@@ -106,11 +147,11 @@ internal object NativeFiles {
         val buffer = ByteArray(64 * 1024)
         while (true) {
             currentCoroutineContext().ensureActive()
-            val count = input.read(buffer)
+            val count = runInterruptible { input.read(buffer) }
             if (count < 0) return
             if (count == 0) throw IOException("No stream progress")
             currentCoroutineContext().ensureActive()
-            accept(buffer, count)
+            runInterruptible { accept(buffer, count) }
         }
     }
 
@@ -119,7 +160,7 @@ internal object NativeFiles {
         var used = 0
         while (used < limit) {
             currentCoroutineContext().ensureActive()
-            val count = input.read(buffer, used, limit - used)
+            val count = runInterruptible { input.read(buffer, used, limit - used) }
             if (count < 0) break
             if (count == 0) throw IOException("No stream progress")
             used += count

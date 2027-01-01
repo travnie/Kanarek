@@ -36,9 +36,9 @@ Third page sits in the existing Compose navigation. Playback stays in Kanarek's 
 
 Native Files (P1 foundation):
 
-- Open up to 32 content URIs; session-only list, saved-instance URI strings, no persisted URI permissions or durable jobs. Recheck access on inspect; expired grants require reopening. Shared text stays in memory and is lost on recreation. No broad storage permissions, network requests by Files, or WebView.
-- Provider MIME/size vs bounded header/UTF-8 hint (not validation); text 16 KiB, hex 512 bytes. SHA-256 and copy stream with 64 KiB buffers, independent of Bench's import cap; cancellation between chunks, provider blocking I/O may delay cancellation.
-- Save copy through CreateDocument; reject the source URI/document ID, never write source intentionally. Interrupted or failed export may leave a partial/empty destination; user must check/remove it. Share explicitly with read grant. No overwrite, conversion, repair, persistent recents, background jobs or format-specific viewer yet.
+- Open up to 32 content URIs; session-only list, saved-instance URI strings, no persisted URI permissions or durable jobs. Recheck access on inspect; expired grants require reopening. Shared text (4 MiB aggregate) stays in memory across pager navigation and is lost on recreation; warn if pending shares might be lost. No broad storage permissions, network requests by Files, or WebView.
+- Provider MIME/size vs bounded header/UTF-8 hint (not validation); text 16 KiB, hex 512 bytes. SHA-256 and copy stream with 64 KiB buffers, independent of Bench's import cap; cancellation between chunks, interrupt blocking stream calls where supported; provider IPC may still delay cancellation.
+- Save copy through CreateDocument; reject the source URI/document ID and matching regular-file device/inode; only accept a new empty regular-file descriptor opened without truncation. Refuse write-only or nonseekable destinations. Interrupted or failed export may leave a partial/empty destination; user must check/remove it. Share explicitly with read grant. No overwrite, conversion, repair, persistent recents, background jobs or format-specific viewer yet.
 - Android CI and device tests required before release; scripted corpus, real provider/grant revocation, process recreation and copy interruption remain validation targets.
 
 First-party native imports:

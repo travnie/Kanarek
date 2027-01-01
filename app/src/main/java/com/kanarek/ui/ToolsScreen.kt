@@ -281,6 +281,7 @@ internal fun ToolsScreen(
     onScanRequestConsumed: (Int) -> Unit,
     inboundFile: IncomingBenchFile?,
     onFileHandled: (Long) -> Unit,
+    workspace: FilesWorkspace,
 ) {
     val context = LocalContext.current
     val bundledBenches = remember(context) {
@@ -296,7 +297,6 @@ internal fun ToolsScreen(
         onFileHandled,
     )
     val selected = state.selected
-    val workspace = rememberFilesWorkspace()
     val limitMessage = stringResource(R.string.files_limit)
 
     ToolsEffects(state, actions, selected, isActive, pendingScanRequest, inboundFile)

@@ -72,44 +72,57 @@ object IncomingBenchFiles {
         else listOf(BenchFileTarget.DOC)
     }
 
-    @Suppress("DEPRECATION")
     fun fromIntent(intent: Intent?, resolver: ContentResolver): IncomingBenchFile? {
         if (intent == null || intent.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return null
-        val attachments = runCatching {
-            buildList {
-                intent.data?.let { add(it) }
-                if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
-                    val streams = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-                    require(!intent.hasExtra(Intent.EXTRA_STREAM) || streams != null)
-                    require((streams?.size ?: 0) <= MAX_WORKSPACE_FILES)
-                    addAll(streams.orEmpty())
-                } else {
-                    val stream = if (Build.VERSION.SDK_INT >= 33) {
-                        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                    } else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-                    stream?.let { add(it) }
-                    if (intent.hasExtra(Intent.EXTRA_STREAM) && stream == null) error("Invalid stream extra")
-                }
-                intent.clipData?.let { clip ->
-                    require(clip.itemCount <= MAX_WORKSPACE_FILES)
-                    repeat(clip.itemCount) { index -> clip.getItemAt(index).uri?.let { add(it) } }
-                }
-            }.distinct().also { uris ->
-                require(uris.size <= MAX_WORKSPACE_FILES && uris.all(NativeFiles::allowed))
-                if (intent.action == Intent.ACTION_SEND_MULTIPLE) require(uris.isNotEmpty())
-            }
-        }.getOrNull() ?: return null
-        val uri = attachments.firstOrNull()
-        if (uri == null && intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
-            val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf {
-                it.isNotBlank() && it.toByteArray(Charsets.UTF_8).size <= MAX_PREVIEW_BYTES
-            } ?: return null
-            return IncomingBenchFile(
-                nextId.incrementAndGet(), null, "shared-text.txt", "text/plain",
-                sharedText.toByteArray(Charsets.UTF_8).size.toLong(), BenchFileTarget.DOC, sharedText,
-            )
+        val attachments = runCatching { collectAttachments(intent) }.getOrNull() ?: return null
+        val uri = attachments.firstOrNull() ?: return sharedText(intent)
+        return describeAttachment(intent, resolver, uri, attachments)
+    }
+
+    private fun collectAttachments(intent: Intent): List<Uri> = buildList {
+        intent.data?.let { add(it) }
+        addAll(streamAttachments(intent))
+        intent.clipData?.let { clip ->
+            require(clip.itemCount <= MAX_WORKSPACE_FILES)
+            repeat(clip.itemCount) { index -> clip.getItemAt(index).uri?.let { add(it) } }
         }
-        if (uri == null) return null
+    }.distinct().also { uris ->
+        require(uris.size <= MAX_WORKSPACE_FILES && uris.all(NativeFiles::allowed))
+        if (intent.action == Intent.ACTION_SEND_MULTIPLE) require(uris.isNotEmpty())
+    }
+
+    @Suppress("DEPRECATION")
+    private fun streamAttachments(intent: Intent): List<Uri> {
+        if (!intent.hasExtra(Intent.EXTRA_STREAM)) return emptyList()
+        if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            val streams = requireNotNull(intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))
+            require(streams.size <= MAX_WORKSPACE_FILES)
+            return streams
+        }
+        val stream = if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        return listOf(requireNotNull(stream))
+    }
+
+    private fun sharedText(intent: Intent): IncomingBenchFile? {
+        if (intent.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return null
+        val text = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() }
+            .getOrNull()?.takeIf { it.isNotBlank() && it.length <= MAX_PREVIEW_BYTES } ?: return null
+        val bytes = text.toByteArray(Charsets.UTF_8).size
+        if (bytes > MAX_PREVIEW_BYTES) return null
+        return IncomingBenchFile(
+            nextId.incrementAndGet(), null, "shared-text.txt", "text/plain",
+            bytes.toLong(), BenchFileTarget.DOC, text,
+        )
+    }
+
+    private fun describeAttachment(
+        intent: Intent,
+        resolver: ContentResolver,
+        uri: Uri,
+        attachments: List<Uri>,
+    ): IncomingBenchFile {
         // No file://, network URL, or arbitrary paths. The sender grants access
         // to the user-selected content:// URI only.
         var name: String? = null
