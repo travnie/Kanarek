@@ -216,4 +216,25 @@
     <string name="open_with_failed">Nie udało się przekazać pliku. Można go otworzyć ręcznie przez systemowy wybór plików w Bench.</string>
     <string name="open_with_too_large">Plik ma ponad 4 MB. Otwórz go przez wybór plików w Bench.</string>
     <string name="open_with_failed_title">Nie zaimportowano pliku</string>
+    <string name="files_title">Pliki</string>
+    <string name="files_description">Lokalny podgląd bajtów i tekstu, sumy kontrolne, zapisywanie i udostępnianie kopii.</string>
+    <string name="files_session">Tylko sesja. Pliki pozostają u dostawców; po wygaśnięciu dostępu otwórz je ponownie. Udostępniony tekst nie jest przywracany po odtworzeniu aplikacji.</string>
+    <string name="files_open">Otwórz pliki</string>
+    <string name="files_clear">Wyczyść listę</string>
+    <string name="files_remove">Usuń z listy</string>
+    <string name="files_limit">Wybierz do 32 plików z prawidłowym dostępem.</string>
+    <string name="files_shared_text">Udostępniony tekst</string>
+    <string name="files_unreadable">Nie można odczytać pliku. Otwórz go ponownie lub sprawdź dostęp.</string>
+    <string name="files_export_failed">Nie potwierdzono kopii. Plik docelowy może być pusty lub niekompletny; sprawdź lub usuń go.</string>
+    <string name="files_saved">Kopia zapisana</string>
+    <string name="files_size">Rozmiar wg dostawcy: %1$d B</string>
+    <string name="files_unknown_size">Nieznany rozmiar</string>
+    <string name="files_reported_type">MIME dostawcy: %1$s</string>
+    <string name="files_detected_type">Wskazówka nagłówka / tekstu: %1$s</string>
+    <string name="files_save_copy">Zapisz kopię</string>
+    <string name="files_share">Udostępnij</string>
+    <string name="files_text_preview">Podgląd UTF-8 (pierwsze 16 KiB)</string>
+    <string name="files_hex_preview">Podgląd hex (pierwsze 512 B)</string>
+    <string name="files_truncated">Plik przekracza limit podglądu.</string>
+    <string name="files_attachment_count">Załączone pliki: %1$d</string>
 </resources>

@@ -24,6 +24,7 @@ data class IncomingBenchFile(
     val size: Long?,
     val suggested: BenchFileTarget,
     val inlineText: String? = null,
+    val attachmentUris: List<Uri> = listOfNotNull(uri),
 )
 
 data class PreparedBenchFile(
@@ -61,7 +62,7 @@ object IncomingBenchFiles {
         return BenchFileTarget.DOC
     }
 
-    fun destinations(source: IncomingBenchFile): List<BenchFileTarget> = when (source.suggested) {
+    fun destinations(source: IncomingBenchFile): List<BenchFileTarget> = if (source.attachmentUris.size > 1) emptyList() else when (source.suggested) {
         BenchFileTarget.CODE -> listOf(BenchFileTarget.CODE, BenchFileTarget.DOC)
         BenchFileTarget.STREAM -> listOf(BenchFileTarget.STREAM, BenchFileTarget.DOC)
         BenchFileTarget.DOC -> if (source.filename.endsWith(".xml", true) ||
@@ -73,12 +74,32 @@ object IncomingBenchFiles {
 
     @Suppress("DEPRECATION")
     fun fromIntent(intent: Intent?, resolver: ContentResolver): IncomingBenchFile? {
-        if (intent == null || intent.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND)) return null
-        val uri = (if (intent.action == Intent.ACTION_VIEW) intent.data else {
-            if (Build.VERSION.SDK_INT >= 33) {
-                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            } else intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
-        }) ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        if (intent == null || intent.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return null
+        val attachments = runCatching {
+            buildList {
+                intent.data?.let { add(it) }
+                if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+                    val streams = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+                    require(!intent.hasExtra(Intent.EXTRA_STREAM) || streams != null)
+                    require((streams?.size ?: 0) <= MAX_WORKSPACE_FILES)
+                    addAll(streams.orEmpty())
+                } else {
+                    val stream = if (Build.VERSION.SDK_INT >= 33) {
+                        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                    } else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                    stream?.let { add(it) }
+                    if (intent.hasExtra(Intent.EXTRA_STREAM) && stream == null) error("Invalid stream extra")
+                }
+                intent.clipData?.let { clip ->
+                    require(clip.itemCount <= MAX_WORKSPACE_FILES)
+                    repeat(clip.itemCount) { index -> clip.getItemAt(index).uri?.let { add(it) } }
+                }
+            }.distinct().also { uris ->
+                require(uris.size <= MAX_WORKSPACE_FILES && uris.all(NativeFiles::allowed))
+                if (intent.action == Intent.ACTION_SEND_MULTIPLE) require(uris.isNotEmpty())
+            }
+        }.getOrNull() ?: return null
+        val uri = attachments.firstOrNull()
         if (uri == null && intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
             val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf {
                 it.isNotBlank() && it.toByteArray(Charsets.UTF_8).size <= MAX_PREVIEW_BYTES
@@ -91,7 +112,6 @@ object IncomingBenchFiles {
         if (uri == null) return null
         // No file://, network URL, or arbitrary paths. The sender grants access
         // to the user-selected content:// URI only.
-        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
         var name: String? = null
         var size: Long? = null
         runCatching {
@@ -110,7 +130,7 @@ object IncomingBenchFiles {
             .take(150).ifBlank { "document" }
         val mime = runCatching { resolver.getType(uri) }.getOrNull()
             ?: intent.type ?: "application/octet-stream"
-        return IncomingBenchFile(nextId.incrementAndGet(), uri, safeName, mime, size, classify(safeName, mime))
+        return IncomingBenchFile(nextId.incrementAndGet(), uri, safeName, mime, size, classify(safeName, mime), attachmentUris = attachments)
     }
 
     suspend fun prepare(context: Context, source: IncomingBenchFile, target: BenchFileTarget): PreparedBenchFile =

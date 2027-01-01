@@ -1,0 +1,129 @@
+package com.kanarek.files
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+
+internal const val MAX_WORKSPACE_FILES = 32
+
+internal data class NativeFile(val uri: Uri?, val inlineText: String? = null)
+internal data class FileMetadata(val name: String, val mime: String?, val size: Long?)
+internal data class NativeInspection(
+    val metadata: FileMetadata,
+    val preview: FilePreview,
+)
+
+internal object NativeFiles {
+    fun allowed(uri: Uri): Boolean =
+        uri.scheme == ContentResolver.SCHEME_CONTENT && !uri.authority.isNullOrBlank() &&
+            uri.toString().length <= 4096
+
+    suspend fun inspect(resolver: ContentResolver, source: NativeFile): NativeInspection =
+        withContext(Dispatchers.IO) {
+            val metadata = metadata(resolver, source)
+            val prefix = open(resolver, source).use { readPrefix(it, FilePreviews.PREFIX_BYTES + 1) }
+            NativeInspection(
+                metadata,
+                FilePreviews.inspect(prefix.copyOf(minOf(prefix.size, FilePreviews.PREFIX_BYTES)),
+                    prefix.size > FilePreviews.PREFIX_BYTES),
+            )
+        }
+
+    private fun metadata(resolver: ContentResolver, source: NativeFile): FileMetadata {
+        source.inlineText?.let { return FileMetadata("shared-text.txt", "text/plain", it.encodeToByteArray().size.toLong()) }
+        val uri = requireNotNull(source.uri)
+        require(allowed(uri))
+        var name: String? = null
+        var size: Long? = null
+        runCatching { resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+            ?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val n = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val s = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (n >= 0 && !cursor.isNull(n)) name = cursor.getString(n)
+                    if (s >= 0 && !cursor.isNull(s)) size = cursor.getLong(s).takeIf { it >= 0 }
+                }
+            }
+        }
+        return FileMetadata(
+            (name ?: "document").substringAfterLast('/').substringAfterLast('\\')
+                .filterNot { it.isISOControl() }.take(150).ifBlank { "document" },
+            runCatching { resolver.getType(uri) }.getOrNull()?.take(100), size,
+        )
+    }
+
+    private fun open(resolver: ContentResolver, source: NativeFile): InputStream {
+        source.inlineText?.let { return ByteArrayInputStream(it.encodeToByteArray()) }
+        val uri = requireNotNull(source.uri)
+        require(allowed(uri))
+        return resolver.openInputStream(uri) ?: throw IOException("Unreadable source")
+    }
+
+    suspend fun sha256(resolver: ContentResolver, source: NativeFile): String = withContext(Dispatchers.IO) {
+        open(resolver, source).use { hash(it) }
+    }
+
+    internal suspend fun hash(input: InputStream): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        consume(input) { bytes, count -> digest.update(bytes, 0, count) }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+    }
+
+    suspend fun copy(resolver: ContentResolver, source: NativeFile, destination: Uri) =
+        withContext(Dispatchers.IO) {
+            require(allowed(destination))
+            require(!sameDocument(source.uri, destination))
+            open(resolver, source).use { input ->
+                // CreateDocument returns a newly created document; never open the source for writing.
+                (resolver.openOutputStream(destination, "w") ?: throw IOException("Unwritable destination")).use {
+                    output -> copyStream(input, output)
+                }
+            }
+        }
+
+    internal fun sameDocument(source: Uri?, destination: Uri): Boolean {
+        if (source == null) return false
+        if (source == destination) return true
+        if (source.authority != destination.authority) return false
+        return runCatching { DocumentsContract.getDocumentId(source) == DocumentsContract.getDocumentId(destination) }
+            .getOrDefault(false)
+    }
+
+    internal suspend fun copyStream(input: InputStream, output: OutputStream) =
+        consume(input) { bytes, count -> output.write(bytes, 0, count) }
+
+    private suspend fun consume(input: InputStream, accept: (ByteArray, Int) -> Unit) {
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = input.read(buffer)
+            if (count < 0) return
+            if (count == 0) throw IOException("No stream progress")
+            currentCoroutineContext().ensureActive()
+            accept(buffer, count)
+        }
+    }
+
+    internal suspend fun readPrefix(input: InputStream, limit: Int): ByteArray {
+        val buffer = ByteArray(limit)
+        var used = 0
+        while (used < limit) {
+            currentCoroutineContext().ensureActive()
+            val count = input.read(buffer, used, limit - used)
+            if (count < 0) break
+            if (count == 0) throw IOException("No stream progress")
+            used += count
+        }
+        return buffer.copyOf(used)
+    }
+}

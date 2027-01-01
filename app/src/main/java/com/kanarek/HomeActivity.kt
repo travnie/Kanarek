@@ -66,13 +66,14 @@ import kotlinx.coroutines.withContext
  */
 class HomeActivity : ComponentActivity() {
     private val requestedPage = mutableIntStateOf(PAGE_READER)
+    private var visiblePage = PAGE_READER
     private val scanRequest = mutableIntStateOf(0)
     private val consumedScanRequest = mutableIntStateOf(0)
     private val inboundFile = mutableStateOf<IncomingBenchFile?>(null)
     private val queuedFiles = ArrayDeque<IncomingBenchFile>()
 
     private fun receiveExternalFile(external: Intent?) {
-        if (external?.action != Intent.ACTION_VIEW && external?.action != Intent.ACTION_SEND) return
+        if (external?.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
         // Content providers are untrusted and may be slow. Never query on the UI thread.
         lifecycleScope.launch {
             val parsed = withContext(Dispatchers.IO) {
@@ -87,7 +88,9 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        requestedPage.intValue = (intent?.getIntExtra(EXTRA_PAGE, PAGE_READER) ?: PAGE_READER).coerceIn(PAGE_READER, PAGE_TOOLS)
+        requestedPage.intValue = (savedInstanceState?.getInt(STATE_PAGE)
+            ?: intent?.getIntExtra(EXTRA_PAGE, PAGE_READER) ?: PAGE_READER).coerceIn(PAGE_READER, PAGE_TOOLS)
+        visiblePage = requestedPage.intValue
         if (ScanTileToken.consume(intent?.getStringExtra(EXTRA_SCAN_TOKEN))) {
             scanRequest.intValue++
         }
@@ -103,6 +106,7 @@ class HomeActivity : ComponentActivity() {
                     repository = repository,
                     themeMode = themeMode,
                     requestedPage = requestedPage.intValue,
+                    onPageChanged = { visiblePage = it },
                     pendingScanRequest = scanRequest.intValue.takeIf { it > consumedScanRequest.intValue } ?: 0,
                     inboundFile = inboundFile.value,
                     onFileHandled = { id ->
@@ -110,7 +114,7 @@ class HomeActivity : ComponentActivity() {
                             inboundFile.value = if (queuedFiles.isEmpty()) null else queuedFiles.removeFirst()
                             // Do not replay consumed VIEW/SEND intents after process recreation.
                             if (inboundFile.value == null &&
-                                intent?.action in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND)
+                                intent?.action in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
                             ) {
                                 setIntent(Intent(this, HomeActivity::class.java).apply {
                                     action = Intent.ACTION_MAIN
@@ -127,6 +131,11 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(STATE_PAGE, visiblePage)
+        super.onSaveInstanceState(outState)
+    }
+
     // singleTop: a player-widget tap while the app is already open lands here, not in onCreate.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -137,6 +146,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val STATE_PAGE = "kanarek.visiblePage"
         const val EXTRA_PAGE = "com.kanarek.extra.PAGE"
         const val EXTRA_SCAN_TOKEN = "com.kanarek.extra.SCAN_TOKEN"
         const val PAGE_READER = 0
@@ -157,6 +167,7 @@ private fun HomeShell(
     repository: NewsRepository,
     themeMode: AppThemeMode,
     requestedPage: Int,
+    onPageChanged: (Int) -> Unit,
     pendingScanRequest: Int,
     onScanRequestConsumed: (Int) -> Unit,
     inboundFile: IncomingBenchFile?,
@@ -166,6 +177,7 @@ private fun HomeShell(
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val pagerState = rememberPagerState(initialPage = requestedPage) { PAGE_COUNT }
+    LaunchedEffect(pagerState.currentPage) { onPageChanged(pagerState.currentPage) }
 
     // External page requests (widget deep-link via onNewIntent) steer the pager.
     LaunchedEffect(requestedPage, pendingScanRequest, inboundFile?.id) {
