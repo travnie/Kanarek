@@ -16,6 +16,9 @@ import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -31,6 +34,9 @@ import com.kanarek.R
 import com.kanarek.data.NewsItem
 import com.kanarek.data.Station
 import com.kanarek.data.StationKind
+import com.kanarek.player.PlayerUiState
+import com.kanarek.ui.NowPlayingCard
+import com.kanarek.ui.theme.KanarekTheme
 import com.kanarek.widget.KanarekWidgetProvider
 import com.kanarek.widget.NewsRemoteViewsService
 import com.kanarek.widget.NewsWidgetConfig
@@ -89,6 +95,33 @@ class ScreenshotTest {
             captureScreenRoboImage("$OUT/$name.png")
         }
     }
+
+    private fun nowPlayingBar(name: String, playing: Boolean) {
+        val station = Station("1", "Radio ZET", "https://example.com/zet", kind = StationKind.RADIO)
+        // Same JNI warm-up as page(): the station logo starts Coil.
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.IntBuffer.allocate(1))
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().use { activity ->
+            activity.get().setContent {
+                KanarekTheme(dynamicColor = false) {
+                    Surface {
+                        NowPlayingCard(
+                            PlayerUiState(listOf(station), currentIndex = 0, isPlaying = playing, hasPlayed = true),
+                            onOpenPlayer = {},
+                            onTogglePlayback = {},
+                        )
+                    }
+                }
+            }
+            idle()
+            captureScreenRoboImage("$OUT/$name.png")
+        }
+    }
+
+    @Test fun nowPlayingLight() = nowPlayingBar("now_playing_light", playing = true)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun nowPlayingPausedDark() = nowPlayingBar("now_playing_paused_dark", playing = false)
 
     private fun idle() {
         repeat(3) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1)) }

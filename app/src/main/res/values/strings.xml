@@ -242,4 +242,7 @@
     <string name="files_attachment_count">%1$d attached files</string>
     <string name="files_pending_shares">Some pending shares may have been lost during recreation; share missing files again.</string>
     <string name="files_io_timeout">File provider did not respond in time. Reopen the file or try another provider.</string>
+    <string name="now_playing_live">Live</string>
+    <string name="now_playing_paused">Paused</string>
+    <string name="now_playing_open">Open Radio &amp; TV</string>
 </resources>

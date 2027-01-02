@@ -58,6 +58,8 @@ data class PlayerUiState(
     /** Track cover announced in-stream (ICY StreamUrl); null when the stream sends no image link. */
     val streamArtworkUrl: String? = null,
     val failure: PlayerFailure? = null,
+    /** Something has played since the service started, not just been restored. */
+    val hasPlayed: Boolean = false,
 ) {
     val currentStation: Station? get() = stations.getOrNull(currentIndex)
 }
@@ -455,7 +457,7 @@ class PlayerService : MediaSessionService() {
             activePlayer.clearMediaItems()
             streamHeaders.clear()
             _videoSize.value = VideoSize()
-            _uiState.value = PlayerUiState()
+            _uiState.value = PlayerUiState(hasPlayed = _uiState.value.hasPlayed)
             pushWidget()
             return
         }
@@ -474,6 +476,7 @@ class PlayerService : MediaSessionService() {
                 stations = stations,
                 currentIndex = startIndex,
                 isPlaying = autoplay,
+                hasPlayed = _uiState.value.hasPlayed,
             )
         pushWidget()
     }
@@ -633,6 +636,7 @@ class PlayerService : MediaSessionService() {
                 currentIndex = activePlayer.currentMediaItemIndex,
                 isPlaying = activePlayer.isPlaying,
                 isBuffering = activePlayer.playbackState == Player.STATE_BUFFERING,
+                hasPlayed = _uiState.value.hasPlayed || activePlayer.isPlaying,
             )
         pushWidget()
     }
