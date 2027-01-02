@@ -225,6 +225,25 @@ jobs:
             adb exec-out screencap -p > out/codebench-offline.png
             for i in 1 2 3; do adb shell uiautomator dump /sdcard/codebench-ui.xml | grep -q dumped && break; sleep 3; done
             adb pull /sdcard/codebench-ui.xml out/codebench-ui.xml
+            # Process death: the system restores the task with its original SEND intent.
+            adb shell am force-stop com.kanarek
+            adb shell am start -W -n com.kanarek/.HomeActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT death-probe
+            sleep 5
+            for i in 1 2 3; do adb shell uiautomator dump /sdcard/share-ui.xml | grep -q dumped && break; sleep 3; done
+            adb pull /sdcard/share-ui.xml out/share-ui.xml
+            grep -q "Open file with Kanarek" out/share-ui.xml
+            python3 .github/scripts/tap-tool.py out/share-ui.xml Files
+            sleep 3
+            adb shell input keyevent KEYCODE_HOME
+            sleep 5
+            adb shell am kill com.kanarek
+            sleep 2
+            test -z "$(adb shell pidof com.kanarek)"
+            adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.kanarek/.HomeActivity
+            sleep 5
+            adb exec-out screencap -p > out/process-death.png
+            for i in 1 2 3; do adb shell uiautomator dump /sdcard/death-ui.xml | grep -q dumped && break; sleep 3; done
+            adb pull /sdcard/death-ui.xml out/death-ui.xml
             adb logcat -d > out/logcat.txt || { sleep 3; adb logcat -d > out/logcat.txt; }
 
       - name: Check player deep-link and crashes
@@ -247,6 +266,9 @@ jobs:
               assert headings, f"{title} did not remain open offline"
               if screen == "files":
                   assert any(n.get("text") == "Open files" for n in nodes), "native picker action missing"
+          restored = [n.get("text") for n in ET.parse("out/death-ui.xml").iter("node")]
+          assert "Open file with Kanarek" not in restored, "handled share replayed after process death"
+          assert "Open files" in restored, "Files not restored after process death"
           PY
           grep -F "Offline Codebench DOM ready" out/logcat.txt || { echo "::error::Codebench offline DOM not ready"; exit 1; }
 
