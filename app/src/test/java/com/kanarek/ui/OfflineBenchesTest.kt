@@ -17,13 +17,11 @@ import org.robolectric.annotation.Config
 class OfflineBenchesTest {
     @Test fun benchAssetMappingIsExplicit() {
         assertEquals(BenchKind.CODE, Bench.CODE.kind)
-        assertEquals(BenchKind.DOC, Bench.DOC.kind)
         assertEquals(BenchKind.STREAM, Bench.STREAM.kind)
         assertEquals(BenchKind.entries.toSet(), Bench.entries.map { it.kind }.toSet())
         assertEquals("codebench", BenchKind.CODE.slug)
-        assertEquals("docbench", BenchKind.DOC.slug)
         assertEquals("streambench", BenchKind.STREAM.slug)
-        assertEquals(3, BenchKind.entries.size)
+        assertEquals(2, BenchKind.entries.size)
     }
 
     @Test fun localOriginsAreIsolated() {
@@ -32,7 +30,7 @@ class OfflineBenchesTest {
             assertTrue(OfflineBenches.isTrustedPage(Uri.parse(OfflineBenches.url(kind) + "#editor"), kind))
             assertFalse(OfflineBenches.isTrustedPage(
                 Uri.parse(OfflineBenches.url(kind)),
-                if (kind == BenchKind.DOC) BenchKind.CODE else BenchKind.DOC,
+                if (kind == BenchKind.STREAM) BenchKind.CODE else BenchKind.STREAM,
             ))
             assertFalse(OfflineBenches.isTrustedPage(Uri.parse(OfflineBenches.url(kind) + "?q=1"), kind))
             assertFalse(OfflineBenches.isTrustedPage(
@@ -96,8 +94,7 @@ class OfflineBenchesTest {
     }
 
     @Test fun eachBenchHasSeparateStorageOrigin() {
-        assertFalse(OfflineBenches.origin(BenchKind.CODE) == OfflineBenches.origin(BenchKind.DOC))
-        assertFalse(OfflineBenches.origin(BenchKind.DOC) == OfflineBenches.origin(BenchKind.STREAM))
+        assertFalse(OfflineBenches.origin(BenchKind.CODE) == OfflineBenches.origin(BenchKind.STREAM))
     }
 
     @Test fun onlyExistingRestrictedBackendIsAllowed() {

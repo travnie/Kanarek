@@ -84,16 +84,14 @@
     <string name="home_news">Wiadomości</string>
     <string name="tools_title">Narzędzia</string>
     <string name="scan_tile_label">Skanuj kod</string>
-    <string name="tools_intro">Otwórz trzy narzędzia Bench w Kanarku. Wersje bez pakietu offline wymagają internetu.</string>
-    <string name="tools_offline_intro">Codebench, Docbench i Streambench są wbudowane w APK. Źródła internetowe Streambencha nadal wymagają sieci.</string>
+    <string name="tools_intro">Sprawdzaj pliki lokalnie lub otwórz Codebench i Streambench. Wersje bez pakietu offline wymagają internetu.</string>
+    <string name="tools_offline_intro">Sprawdzaj pliki lokalnie. Codebench i Streambench są wbudowane w APK. Źródła internetowe Streambencha nadal wymagają sieci.</string>
     <string name="tools_all_offline_hint">Warsztaty działają lokalnie · zapisz wyniki przed wyjściem</string>
     <string name="tools_export_failed_title">Eksport nieudany</string>
     <string name="tools_export_failed">Nie udało się zapisać pliku. Limit eksportu to 32 MB. Spróbuj z mniejszym plikiem lub w innej lokalizacji.</string>
     <string name="tools_codebench_description">Kody QR, kody kreskowe i skanowanie aparatem</string>
-    <string name="tools_docbench_description">Dokumenty, pliki PDF i pliki tekstowe</string>
     <string name="tools_streambench_description">Diagnostyka strumieni i edytor playlist</string>
     <string name="tools_online_hint">Podgląd online · zapisz pracę przed wyjściem</string>
-    <string name="tools_hybrid_hint">Codebench offline · Docbench i Streambench online · zapisz wyniki przed wyjściem</string>
     <string name="tools_offline_badge">Offline</string>
     <string name="tools_switch_online">Online</string>
     <string name="tools_switch_offline">Offline</string>
@@ -106,7 +104,7 @@
     <string name="tools_online_unavailable">Brak działającego połączenia z internetem. Pozostajesz w lokalnym Benchu.</string>
     <string name="tools_online_load_failed">Nie udało się wczytać wersji online. Przywrócono wersję offline.</string>
     <string name="tools_hosted_only_load_failed">Nie udało się wczytać narzędzia online. Wróć do narzędzi i spróbuj ponownie.</string>
-    <string name="open_with_offline_privacy">Wybierz warsztat. Wbudowane narzędzia przetwarzają plik na urządzeniu, a pozostałe korzystają z wersji online. Funkcje internetowe Streambencha łączą się z jego backendem. Limit importu: 4 MB.</string>
+    <string name="open_with_offline_privacy">Pliki są przetwarzane lokalnie w Files i wbudowanych Benchach. Benche online korzystają ze skryptów internetowych. Funkcje internetowe Streambencha łączą się z jego backendem. Limit importu do Bencha: 4 MB.</string>
     <string name="tools_open">Otwórz</string>
     <string name="tools_back">Wróć do narzędzi</string>
     <string name="settings">Ustawienia</string>
@@ -210,7 +208,8 @@
     <string name="video_fullscreen_enter">Pełny ekran</string>
     <string name="video_fullscreen_exit">Zamknij pełny ekran</string>
     <string name="open_with_title">Otwórz plik w Kanarku</string>
-    <string name="open_with_privacy">Wybierz Bench. Po potwierdzeniu jego skrypty online odczytają plik w WebView. Kanarek go nie wysyła. Import online ma limit 4 MB.</string>
+    <string name="open_with_files_privacy">Pliki są sprawdzane na urządzeniu bez zmiany oryginału.</string>
+    <string name="open_with_privacy">Pliki są przetwarzane lokalnie. Po potwierdzeniu skrypty Bencha online odczytają plik w WebView. Kanarek go nie wysyła. Limit importu do Bencha: 4 MB.</string>
     <string name="open_with_cancel">Anuluj</string>
     <string name="open_with_loading">Odczytywanie pliku…</string>
     <string name="open_with_failed">Nie udało się przekazać pliku. Można go otworzyć ręcznie przez systemowy wybór plików w Bench.</string>

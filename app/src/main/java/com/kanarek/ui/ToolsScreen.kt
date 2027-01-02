@@ -91,7 +91,6 @@ internal enum class Bench(
     val kind: BenchKind,
 ) {
     CODE("Codebench", R.string.tools_codebench_description, "https://codebench.travny.workers.dev", Icons.Filled.QrCodeScanner, BenchKind.CODE),
-    DOC("Docbench", R.string.tools_docbench_description, "https://docbench.travny.workers.dev", Icons.Filled.Description, BenchKind.DOC),
     STREAM("Streambench", R.string.tools_streambench_description, "https://streambench.travny.workers.dev", Icons.Filled.Tv, BenchKind.STREAM),
 }
 
@@ -536,15 +535,20 @@ private fun BenchIncomingDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (source.attachmentUris.size > 1) stringResource(R.string.files_attachment_count, source.attachmentUris.size) else source.filename)
-                Text(stringResource(
-                    if (bundledBenches.values.any { it }) R.string.open_with_offline_privacy
-                    else R.string.open_with_privacy,
-                ))
+                val targets = IncomingBenchFiles.destinations(source)
+                Text(stringResource(when {
+                    targets.isEmpty() -> R.string.open_with_files_privacy
+                    targets.any { bundledBenches[Bench.valueOf(it.name)] == true } -> R.string.open_with_offline_privacy
+                    else -> R.string.open_with_privacy
+                }))
                 TextButton(onClick = { onNativeFiles(source) }) {
                     Text(stringResource(R.string.files_title))
                 }
-                IncomingBenchFiles.destinations(source).forEach { target ->
-                    BenchImportTargetButtons(source, target, bundledBenches, onSelect)
+                targets.forEach { target ->
+                    val bench = Bench.valueOf(target.name)
+                    TextButton(onClick = { onSelect(source, target, bundledBenches[bench] != true) }) {
+                        Text(bench.label)
+                    }
                 }
             }
         },
@@ -554,28 +558,4 @@ private fun BenchIncomingDialog(
             }
         },
     )
-}
-
-@Composable
-private fun BenchImportTargetButtons(
-    source: IncomingBenchFile,
-    target: BenchFileTarget,
-    bundledBenches: Map<Bench, Boolean>,
-    onSelect: (IncomingBenchFile, BenchFileTarget, Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-    // Images are Codebench-first; legacy offline Docbench cannot preview them.
-    val needsOnlineFiles = target == BenchFileTarget.DOC && source.suggested == BenchFileTarget.CODE
-    if (!needsOnlineFiles) {
-        TextButton(onClick = { onSelect(source, target, false) }) {
-            Text(Bench.valueOf(target.name).label)
-        }
-    }
-    if (target == BenchFileTarget.DOC && hasHostedConnection(context) &&
-        (needsOnlineFiles || bundledBenches[Bench.DOC] == true)
-    ) {
-        TextButton(onClick = { onSelect(source, target, true) }) {
-            Text(stringResource(R.string.open_with_docbench_online))
-        }
-    }
 }

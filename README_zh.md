@@ -24,7 +24,7 @@ Kanarek 在一个原生 Android 应用中整合三类工具：
 
 - **新闻：** RSS/Atom 阅读器、离线文章、通知与轮播小组件。
 - **广播与电视：** 后台播放、播放列表、Cast 与播放器小组件。
-- **工具：** Codebench、Docbench 和 Streambench，用于二维码、文档及播放列表；CI 构建的 APK 内置离线 Web 工具。
+- **工具：** 原生 Files，以及 Codebench 和 Streambench；CI 构建的 APK 内置两个离线 Bench。
 
 可选的 Cloudflare Worker 能加速抓取并提供额外网络功能，但并非必需。普通 RSS/Atom 源可以直接在设备上解析。
 
@@ -59,10 +59,10 @@ Kanarek 在一个原生 Android 应用中整合三类工具：
 ### 工具与 Benches
 
 - **Codebench：** 创建和扫描二维码/条码，支持快捷设置扫描磁贴，执行外部操作前确认。
-- **Docbench：** 编辑、转换和导出支持的文档与文本文件。
+- **Files：** 原生文件检查、元数据、有限的文本/十六进制预览、SHA-256、保存副本和分享；PDF 渲染、转换和修复尚在计划中；不再内置 Docbench。
 - **Streambench：** 检查播放列表、XMLTV 和流诊断，不替代 Kanarek 的播放器或电台库。
-- CI 发布/预览 APK 内置三个固定版本的便携 Bench，通过隔离的 HTTPS 风格 WebView 资源源加载；也可选择托管模式。
-- 通过 Android 的打开方式/分享流程导入支持的文件，内置模式支持通过系统文档选择器导出。导入受限且只读，不覆盖原文件。
+- CI 发布/预览 APK 内置两个固定版本的便携 Bench，通过隔离的 HTTPS 风格 WebView 资源源加载；也可选择托管模式。
+- 通过 Android 的打开方式/分享流程导入支持的文件，内置模式支持通过系统文档选择器导出。Bench 导入受限；Files 支持流式处理，不覆盖原文件。
 
 离线支持仅适用于内置工具，不包括远程流、在线提供商或托管模式。[工具集成](docs/TOOLS_INTEGRATION.md)。
 

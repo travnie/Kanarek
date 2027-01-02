@@ -1,6 +1,6 @@
 # Native Files — research & implementation plan
 
-**Status:** proposal / pre-implementation research, 2027-01-01. No engine selected irrevocably; no dependencies or app changes yet.
+**Status:** P1 foundation implemented ([#340](https://github.com/travnie/Kanarek/pull/340)); independent Docbench boundary adopted. P2+ research pending experiments; no PDF/archive engine selected.
 
 **Goal:** Kanarek becomes an Android file workshop, not a wrapper around Docbench. Open, inspect, preview, compare, validate, convert, edit metadata, recover and share files locally. Bench browser products remain independent; their feature inventory and test vectors are useful, their UI/bridge architecture is not the foundation. Device/API work: [DEVICE_API_PLAN.md](DEVICE_API_PLAN.md).
 
@@ -10,9 +10,9 @@ Inspected [main at 14269cb](https://github.com/travnie/Kanarek/commit/14269cbb0d
 
 - Existing stack: Android Compose/Material3, Kotlin 2.5.0, AGP 9.5.3, Compose BOM 2026.12.00, Media3 1.11.1, Coil 3.7.0; compile SDK 37.2, target 36, min 26; live pins in version catalog/build files, not here.
 - app/ Android UI/services; shared/ KMP Android+iOS portable logic already exists. Optional Worker, not file backend. MIT project; GMS-free foss, play-specific GMS/Cast. Preserve all boundaries.
-- HomeActivity: News / Radio & TV / Tools pager. ToolsScreen: Bench selection; IncomingBenchFiles: single VIEW/SEND URI or text, filename/MIME routing, 4 MiB read cap; JS delivery, 32 MiB browser export cap, WebView lifecycle can discard unsaved state. No native arbitrary file engine yet.
+- HomeActivity: News / Radio & TV / Tools pager. ToolsScreen: native Files + Codebench/Streambench. Files supports scoped multiple URI and bounded text shares, header/MIME hints, preview, hash and copy/share. Remaining Bench JS delivery: 4 MiB import / 32 MiB export; WebView lifecycle can discard unsaved state.
 - Keep Codebench/Streambench, existing scanner, playlist routing and PlayerService working. No mandatory Worker, accounts, root, all-files access, external executables, network or WebView for Native Files.
-- Keep Docbench as an explicit standalone link/legacy path during migration. Native Files becomes default document destination after usable parity for current tasks. Remove only Docbench asset/bridge/staging and corresponding emulator smoke assertions in a later focused PR, after handoff regression tests; never delete upstream Docbench or break other benches.
+- Docbench remains a standalone upstream web application, not an embedded or hosted Kanarek destination. Native Files is the only general document destination in Kanarek, even before feature parity. PDF/DOCX editing, conversion and format-specific previews remain unavailable here until their native adapters ship; use the independent web app separately. Preserve Codebench/Streambench.
 - No framework rewrite; explore novel engines behind replaceable adapters. Avoid adding another app, duplicate navigation shell, package ecosystem or canonical file store.
 
 ## Experience / capabilities
@@ -98,24 +98,25 @@ Score 0–5 capability/fidelity (30%), reliability + bounded resource use (25%),
 
 Fixture corpus: synthetic/public-domain files, deterministic generators, zero-byte, forged MIME/ext, unknown size, nonseekable/content-provider/USB/cloud offline/remote data, 1 MB/50 MB/1 GB+ as relevant, malformed/truncated/encrypted, huge dimensions, zip slip/bomb, Unicode, duplicate names, nested archive, signed PDFs, MP3/AAC/FLAC corrupt frames, VBR, valid but unusual metadata, malformed OOXML; roundtrip checks against platform/CLI oracle; verify source hashes before/after. Never commit private user documents. Fuzz parsers with time/memory limits. Real device Android 13 (Redmi Note 10 Pro class), API26/27 fallback, API28+, API34+, current emulator and 16 KiB emulator; both play/foss. JVM/Robolectric tests, shared Android host + iOS common tests, existing Roborazzi, emulator smoke via current CI. Instrument actual SAF providers and process death; native builds also test APK R8/ABI/alignment. Regression: player background, widgets, existing scanner, view/share file routing, offline.
 
-## Practical sequencing (approval = start future work, no code yet)
+## Practical sequencing
 
 | Phase | Deliverable / exit gate |
 | --- | --- |
 | P0 | This research and plan, separate device/API track. Agree boundaries; rank first spikes. |
-| P1 | Native Files foundation: scoped URI/file descriptor workspace, new Files entry, native metadata/hash/type/text/hex preview and safe save/share. Keep Docbench fallback. Test 4+ MiB streamed input, bounded text shares without URI, provider grant lifecycle, process death, both flavors. No file mutation. |
+| P1 | Native Files foundation: scoped URI/file descriptor workspace, new Files entry, native metadata/hash/type/text/hex preview and safe save/share. Merged. 4+ MiB streamed input, bounded text shares without URI, both flavors and emulator smoke checked; physical provider/grant lifecycle and actual process death pending. No file mutation. |
+| P1b | Implemented in [#341](https://github.com/travnie/Kanarek/pull/341): retire Docbench’s embedded/hosted route, asset staging and JS bridge; smoke covers Files and Codebench. Upstream Docbench and Codebench/Streambench integration retained. |
 | P2a | PDF viewer duel: PdfRenderer fallback vs Jetpack PDF Compose (or view), including API26/27 and 28+, artifact minSdk/packaging compatibility, large documents and password. Select winner by render/search/accessibility and memory. |
 | P2b | Archive duel: platform/Zip4j vs Commons Compress vs selective libarchive. List, selection, create/extract/test into a chosen safe location; malicious corpus gate. |
 | P2c | Media/image inspector: Media3 Inspector/Coil/ExifInterface vs MediaInfo or Rust tags as separate spike; visible diagnostics and local preview, no background playback regression. |
 | P3 | Typed editors + format expansion: markdown/JSON/XML/CSV, OOXML/EPUB, rare formats; independently compare high-fidelity tools; batch and search UX. |
 | P4 | Repair/metadata/write: qpdf vs lopdf pilot; image/EXIF strip copy; archive PAR2 interoperability; media tag/frame recovery and remux. One engine/capability at a time; no generic repair shortcut. |
 | P5 | Lab: smallest Swift/UniFFI/Chicory/Chaquopy or Flutter prototype only against real unmet requirement. Choose strongest candidate(s), delete rejected prototypes; no runtime stack accumulation. |
-| P6 | Native route becomes default after tested coverage of current Docbench flows and clear unsupported/external route. Remove only its embedded asset bridge, update stage/manifest/tests and [Tools integration](TOOLS_INTEGRATION.md); other Benches remain independent. |
+| P6 | Usable native feature coverage, unsupported/external routing and final cross-format UX/validation. No Docbench dependency. |
 | Parallel D | Device/API phases in [DEVICE_API_PLAN.md](DEVICE_API_PLAN.md); start safe OS integration with P1, expose same registry only when operations exist. |
 
-**First implementation PR:** P1 only. First comparisons P2a/P2b/P2c; no implementation until plan review. Keep docs factual about shipped vs planned. Replace this research with recorded decisions as experiments settle.
+**Next comparisons:** P2a/P2b/P2c. Keep docs factual about shipped vs planned; replace research with measured decisions as experiments settle.
 
 ## Source trail
 
 - Official Google Developer Knowledge: [SAF](https://developer.android.com/training/data-storage/shared/documents-files), [PDF release notes](https://developer.android.com/jetpack/androidx/releases/pdf), [Media3 Inspector](https://developer.android.com/media/media3/inspector), [Material3 Adaptive](https://developer.android.com/jetpack/androidx/releases/compose-material3-adaptive), [ML Kit scanner](https://developers.google.com/ml-kit/vision/doc-scanner/android), [UIDT](https://developer.android.com/develop/background-work/background-tasks/uidt). Context7: KMP docs and [QPDF candidate documentation](https://deepwiki.com/qpdf/qpdf) (secondary docs; primary qpdf source linked above); exact resolved version still needed at implementation.
-- Current repo metadata and direct upstream links in tables; GitHub push activity checked for named dated projects, not latest releases. Search also covered npm/PyPI and the Swift official release; unverified candidates explicitly deferred. No benchmark or Android build completed for this plan.
+- Current repo metadata and direct upstream links in tables; GitHub push activity checked for named dated projects, not latest releases. Search also covered npm/PyPI and the Swift official release; unverified candidates explicitly deferred. No PDF/archive engine benchmark completed yet.

@@ -24,7 +24,7 @@ Kanarek łączy trzy narzędzia w jednej natywnej aplikacji:
 
 - **Wiadomości:** czytnik RSS/Atom, artykuły offline, powiadomienia i widżet z pokazem slajdów.
 - **Radio i TV:** odtwarzanie w tle, playlisty, Cast i widżet odtwarzacza.
-- **Narzędzia:** Codebench, Docbench i Streambench do kodów QR, dokumentów i playlist; kompilacje APK z CI zawierają wersje offline.
+- **Narzędzia:** Natywne Files, Codebench i Streambench; kompilacje APK z CI zawierają oba Benche offline.
 
 Opcjonalny Cloudflare Worker przyspiesza pobieranie i dodaje funkcje sieciowe. Nie jest wymagany: zwykłe kanały RSS/Atom mogą być przetwarzane bezpośrednio na urządzeniu.
 
@@ -59,10 +59,10 @@ Opcjonalny Cloudflare Worker przyspiesza pobieranie i dodaje funkcje sieciowe. N
 ### Narzędzia i Benche
 
 - **Codebench:** tworzenie i skanowanie QR/kodów kreskowych, kafelek szybkich ustawień i potwierdzenie przed akcjami zewnętrznymi.
-- **Docbench:** edycja, konwersja i eksport obsługiwanych dokumentów i tekstów.
+- **Files:** lokalna inspekcja plików, metadane, podgląd tekstu/hex, SHA-256, zapisywanie kopii i udostępnianie. Renderowanie PDF, konwersja i naprawa w planach; bez wbudowanego Docbencha.
 - **Streambench:** analiza playlist, XMLTV i diagnostyka streamów bez zastępowania odtwarzacza ani bazy stacji Kanarka.
-- Trzy przypięte przenośne buildy w APK z CI (release/preview), izolowane pochodzenie WebView i opcjonalny tryb hostowany.
-- Otwieranie plików przez systemowe Otwórz za pomocą/Udostępnij i, w trybie wbudowanym, eksport przez selektor dokumentów. Import ograniczony, tylko do odczytu; oryginał bez zmian.
+- Dwa przypięte przenośne buildy w APK z CI (release/preview), izolowane pochodzenie WebView i opcjonalny tryb hostowany.
+- Otwieranie plików przez systemowe Otwórz za pomocą/Udostępnij oraz zapisywanie kopii w Files i eksport z wbudowanych Benchów przez selektor dokumentów. Limit importu dotyczy Benchów, nie strumieniowych operacji Files; oryginał bez zmian.
 
 Offline dotyczy narzędzi w APK, nie zdalnych streamów, dostawców online ani trybu hostowanego. [Integracja narzędzi](docs/TOOLS_INTEGRATION.md).
 

@@ -10,9 +10,9 @@ Three Android destinations (**News**, **Radio & TV**, **Tools**), one portable K
 | `shared/src/commonMain/` | Portable domain | Feed parsing, OPML/M3U codecs, state transformations, reader/player models |
 | `shared/src/androidMain/` and `iosMain/` | Platform adapters | Platform-specific implementations for shared contracts |
 | `worker/` | Optional edge | Feed aggregation, discovery, scraping, clean article extraction, radio directory, logo lookup and optional state sync |
-| `travnie/twojstar/benches` | Upstream Bench sources | Codebench, Docbench and Streambench browser UIs and independent Workers |
+| `travnie/twojstar/benches` | Upstream Bench sources | Codebench, Docbench and Streambench browser UIs and independent Workers; Docbench not embedded |
 
-- `HomeActivity` hosts a three-page Compose pager; `ReaderScreen`/`PlayerScreen` keep normal app state; `ToolsScreen` owns isolated Bench WebViews and incoming file choices.
+- `HomeActivity` hosts a three-page Compose pager; `ReaderScreen`/`PlayerScreen` keep normal app state; `ToolsScreen` owns the native Files workspace, isolated Bench WebViews and incoming file choices.
 - Swipe disabled on the Tools page: avoids stealing gestures from embedded tools.
 - An Android Activity is not the playback engine.
 
@@ -31,10 +31,10 @@ Reader state, saved/offline articles, notifications and cache cleanup are Androi
 
 ## Tools and file boundaries
 
-- Three Benches embedded as **pinned generated assets**, staged by `.github/scripts/stage-benches.sh` from a single twojstar revision; script verifies per-Bench hashes. Generated HTML must never be hand-edited here.
+- Codebench and Streambench embedded as **pinned generated assets**, staged by `.github/scripts/stage-benches.sh` from a single twojstar revision; script verifies per-Bench hashes. Generated HTML must never be hand-edited here.
 - `OfflineBenches` serves each asset through an isolated HTTPS-like `WebViewAssetLoader` origin and restricts requests. Only the existing allowlisted Streambench API is reachable from its offline mode.
 - With bundled assets, hosted mode requires an explicit switch; without staged assets, the Bench opens its hosted page directly without a mode switch or confirmation. Hosted pages require network connectivity.
-- Share/view intents carry scoped URI access. `IncomingBenchFiles` performs bounded, read-only imports after the user selects a Bench; `BenchExportReceiver` handles bounded, chunked exports with the system save picker.
+- Share/view intents carry scoped URI access. Native Files handles general documents without WebView; `IncomingBenchFiles` performs bounded, read-only imports only for Codebench or Streambench after user selection; `BenchExportReceiver` handles bounded, chunked exports with the system save picker.
 - The `KanarekExport` message bridge is restricted to bundled main frames. Codebench's `KanarekScan` listener accepts scan messages from its bundled or exact trusted hosted HTTPS origin; user-confirmed imports use bounded `evaluateJavascript` delivery into the selected trusted bundled **or hosted** Bench page.
 - No unrestricted third-party JS interface, automatic upload by Kanarek, or blanket filesystem permission. Hosted pages may make their own network requests. The original file is not edited in place.
 - The Quick Settings scan tile requires a one-use token. Scan results are parsed locally; opening a link, inserting a contact or using another system action requires an explicit user tap.

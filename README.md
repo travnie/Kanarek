@@ -51,10 +51,10 @@ Three surfaces in one native Android app: **News**, **Radio & TV**, **Tools** (d
 ### Tools and Benches
 
 - **Codebench:** QR/barcode creation and scanning, including a Quick Settings scan tile and confirmation before external actions.
-- **Docbench:** edit, convert and export supported documents and text files.
+- **Files:** native scoped file workspace, type/metadata hints, bounded text/hex preview, SHA-256, save copies and share. PDF rendering, conversion and repair are planned; no embedded Docbench.
 - **Streambench:** inspect playlists, XMLTV and stream diagnostics without replacing Kanarek's player or station store.
-- Three pinned portable Bench builds ship inside CI release/preview APKs and open via isolated HTTPS-like WebView asset origins. Each Bench also offers an optional hosted mode for network-dependent features.
-- Open supported files via Android's **Open with** / **Share** flow, choose the destination Bench, export results with the system document picker. Native imports are bounded and read-only; the original file is not overwritten.
+- Two pinned portable Bench builds ship inside CI release/preview APKs and open via isolated HTTPS-like WebView asset origins. Each Bench also offers an optional hosted mode for network-dependent features.
+- Open supported files via Android's **Open with** / **Share** flow, choose Files or an applicable Bench, export results with the system document picker. Files works directly with scoped URIs; Bench imports are bounded. The original file is not overwritten.
 
 Offline availability applies to bundled tools, not remote streams, online providers or hosted mode. See [Tools integration](docs/TOOLS_INTEGRATION.md) for limitations and trust boundaries.
 

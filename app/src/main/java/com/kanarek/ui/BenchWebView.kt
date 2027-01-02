@@ -6,9 +6,11 @@ import android.app.AlertDialog as AndroidAlertDialog
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -149,7 +151,7 @@ private class BenchDelivery {
         dispatchedFileId = incoming.id
         scope.launch {
             val script = withContext(Dispatchers.Default) {
-                IncomingBenchFiles.importJavascript(incoming, requireFilesIngress = !page.offline)
+                IncomingBenchFiles.importJavascript(incoming)
             }
             if (!isCurrent(incoming.id)) return@launch
             if (!page.trusts(view.url) || view.progress < 100) {
@@ -461,6 +463,19 @@ private class BenchNavigationClient(
     override fun onPageFinished(view: WebView?, url: String?) {
         if (!page.trusts(url)) return
         if (!page.offline && !mainFrameFailed) onHostedLoaded()
+        if (view != null && page.offline && page.bench == Bench.CODE &&
+            (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        ) {
+            // Emulator smoke: UIAutomator does not consistently expose WebView DOM nodes.
+            // Fixed readiness probe only, no document data or user content.
+            view.evaluateJavascript(
+                "Boolean(document.getElementById('camStart') && document.getElementById('fileInput'))",
+            ) { ready ->
+                if (ready == "true" && page.trusts(view.url)) {
+                    Log.d("BenchSmoke", "Offline Codebench DOM ready")
+                }
+            }
+        }
         if (page.supportsExport() && needsFallbackScript()) view?.evaluateJavascript(benchExportJavaScript, null)
         onScanReady(view)
         onFileReady(view)

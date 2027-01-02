@@ -109,9 +109,12 @@ jobs:
       - name: Verify portable Benches are in both APK flavors
         run: |
           for apk in app/build/outputs/apk/{play,foss}/debug/*.apk; do
-            for bench in codebench docbench streambench; do
+            for bench in codebench streambench; do
               unzip -Z1 "$apk" | grep -Fx "assets/benches/$bench/portable.html" || exit 1
             done
+            if unzip -Z1 "$apk" | grep -E '^assets/benches/docbench/'; then
+              echo "Retired Docbench assets found in $apk" >&2; exit 1
+            fi
           done
 
       - name: Upload debug APK
@@ -127,9 +130,12 @@ jobs:
           ./gradlew assemblePlayPreview --stacktrace
           for apk in app/build/outputs/apk/play/preview/*.apk; do
             test -s "$apk"
-            for bench in codebench docbench streambench; do
+            for bench in codebench streambench; do
               unzip -Z1 "$apk" | grep -Fx "assets/benches/$bench/portable.html" || exit 1
             done
+            if unzip -Z1 "$apk" | grep -E '^assets/benches/docbench/'; then
+              echo "Retired Docbench assets found in $apk" >&2; exit 1
+            fi
           done
 
       - name: Upload installable Kanarek Preview APK
@@ -169,8 +175,8 @@ jobs:
           name: kanarek-debug-apk
           path: apk
 
-      - name: Test offline Docbench selector
-        run: python3 .github/scripts/test_tap_docbench.py
+      - name: Test Tools tile selector
+        run: python3 .github/scripts/test_tap_tool.py
 
       - name: Launch on emulator
         # aistee's composite action: KVM + cached AVD snapshot.
@@ -193,8 +199,7 @@ jobs:
             for i in 1 2 3; do adb shell uiautomator dump /sdcard/player-ui.xml | grep -q dumped && break; sleep 3; done
             adb pull /sdcard/player-ui.xml out/player-ui.xml
             adb shell pidof com.kanarek
-            # Regression smoke: exercise bundled Docbench without connectivity.
-            # Gestures belong to its WebView, not the home pager.
+            # Regression smoke: native Files and remaining bundled Bench, offline.
             adb shell am force-stop com.kanarek
             adb shell svc wifi disable
             adb shell svc data disable
@@ -203,12 +208,23 @@ jobs:
             for i in 1 2 3; do adb shell uiautomator dump /sdcard/tools-ui.xml | grep -q dumped && break; sleep 3; done
             adb pull /sdcard/tools-ui.xml out/tools-ui.xml
             # The emulator action executes each script line separately.
-            python3 .github/scripts/tap-docbench.py out/tools-ui.xml
+            python3 .github/scripts/tap-tool.py out/tools-ui.xml Files
+            sleep 3
+            adb shell pidof com.kanarek
+            adb exec-out screencap -p > out/files-offline.png
+            for i in 1 2 3; do adb shell uiautomator dump /sdcard/files-ui.xml | grep -q dumped && break; sleep 3; done
+            adb pull /sdcard/files-ui.xml out/files-ui.xml
+            adb shell am force-stop com.kanarek
+            adb shell am start -W -n com.kanarek/.HomeActivity --ei com.kanarek.extra.PAGE 2
+            sleep 5
+            for i in 1 2 3; do adb shell uiautomator dump /sdcard/tools-ui.xml | grep -q dumped && break; sleep 3; done
+            adb pull /sdcard/tools-ui.xml out/tools-ui.xml
+            python3 .github/scripts/tap-tool.py out/tools-ui.xml Codebench
             sleep 10
             adb shell pidof com.kanarek
-            adb exec-out screencap -p > out/docbench-offline.png
-            for i in 1 2 3; do adb shell uiautomator dump /sdcard/docbench-ui.xml | grep -q dumped && break; sleep 3; done
-            adb pull /sdcard/docbench-ui.xml out/docbench-ui.xml
+            adb exec-out screencap -p > out/codebench-offline.png
+            for i in 1 2 3; do adb shell uiautomator dump /sdcard/codebench-ui.xml | grep -q dumped && break; sleep 3; done
+            adb pull /sdcard/codebench-ui.xml out/codebench-ui.xml
             adb logcat -d > out/logcat.txt || { sleep 3; adb logcat -d > out/logcat.txt; }
 
       - name: Check player deep-link and crashes
@@ -224,12 +240,15 @@ jobs:
           tops = [n for n in nodes if n.get("text") == "Radio & TV"
                   and int(re.findall(r"\d+", n.get("bounds"))[1]) < 400]
           assert tops, "player page not shown after cold-start deep-link"
-          doc_nodes = ET.parse("out/docbench-ui.xml").iter("node")
-          doc_headings = [n for n in doc_nodes if
-                          n.get("text") == "Docbench" and
+          for screen, title in [("files", "Files"), ("codebench", "Codebench")]:
+              nodes = list(ET.parse(f"out/{screen}-ui.xml").iter("node"))
+              headings = [n for n in nodes if n.get("text") == title and
                           int(re.findall(r"\d+", n.get("bounds", "[0,0][0,0]"))[1]) < 400]
-          assert doc_headings, "bundled Docbench did not remain open offline"
+              assert headings, f"{title} did not remain open offline"
+              if screen == "files":
+                  assert any(n.get("text") == "Open files" for n in nodes), "native picker action missing"
           PY
+          grep -F "Offline Codebench DOM ready" out/logcat.txt || { echo "::error::Codebench offline DOM not ready"; exit 1; }
 
       - name: Upload emulator screenshots
         if: always()
