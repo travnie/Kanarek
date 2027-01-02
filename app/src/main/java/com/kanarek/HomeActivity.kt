@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalFocusManager
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.kanarek.data.AppThemeMode
+import com.kanarek.data.appendToFeedDraft
 import com.kanarek.scanner.ScanTileToken
 import com.kanarek.files.IncomingBenchFile
 import com.kanarek.files.IncomingBenchFiles
@@ -56,6 +58,7 @@ import com.kanarek.player.PlayerActionAuth
 import com.kanarek.player.PlayerService
 import com.kanarek.data.NewsRepository
 import com.kanarek.data.SettingsStore
+import com.kanarek.ui.FilesLinks
 import com.kanarek.ui.NowPlayingBar
 import com.kanarek.ui.PlayerScreen
 import com.kanarek.ui.rememberPlayerService
@@ -238,6 +241,7 @@ private fun HomeShell(
     val workspace = rememberFilesWorkspace()
     val playerService = rememberPlayerService()
     val operations = rememberFileOperations(workspace)
+    val feedDraft = rememberSaveable { mutableStateOf<String?>(null) }
     val benches = rememberBenchHost(pendingScanRequest, inboundFile, onFileHandled)
     val limitMessage = stringResource(R.string.files_limit)
     LaunchedEffect(pagerState.currentPage) { onPageChanged(pagerState.currentPage) }
@@ -396,6 +400,7 @@ private fun HomeShell(
                             repository = repository,
                             isActive = pagerState.currentPage == HomeActivity.PAGE_READER,
                             onMenu = openMenu,
+                            feedDraft = feedDraft,
                         )
                     HomeActivity.PAGE_PLAYER ->
                         PlayerScreen(
@@ -413,6 +418,17 @@ private fun HomeShell(
                             onMenu = openMenu,
                             onCodebench = { benches.open(Bench.CODE) },
                             onScan = onScanRequested,
+                            links = FilesLinks(
+                                // A player with nothing loaded reads the stored list when it starts.
+                                stationsChanged = { all ->
+                                    playerService?.takeIf { it.uiState.value.stations.isNotEmpty() }
+                                        ?.setPlaylist(all)
+                                },
+                                feedsAdded = { urls ->
+                                    feedDraft.value = feedDraft.value?.let { appendToFeedDraft(it, urls) }
+                                },
+                                show = ::goTo,
+                            ),
                         )
                 }
             }

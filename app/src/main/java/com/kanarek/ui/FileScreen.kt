@@ -42,11 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.kanarek.R
 import com.kanarek.files.FileEntry
+import com.kanarek.files.FileHandoff
 import com.kanarek.files.NativeInspection
 
 internal data class FileScreenState(
@@ -58,7 +60,11 @@ internal data class FileScreenState(
     val busy: Boolean = false,
     val message: Int? = null,
     val canShare: Boolean = true,
+    val offer: FileOffer? = null,
 )
+
+/** The import button: [handoff] is null while the file is still being read. */
+internal class FileOffer(val feeds: Boolean, val handoff: FileHandoff?)
 
 internal class FileScreenActions(
     val back: () -> Unit = {},
@@ -68,6 +74,7 @@ internal class FileScreenActions(
     val hash: () -> Unit = {},
     val retry: () -> Unit = {},
     val pickAgain: () -> Unit = {},
+    val import: () -> Unit = {},
 )
 
 /** One file: its name, what can be done with it and, folded away, what it is made of. */
@@ -168,6 +175,13 @@ private fun Content(
     actions: FileScreenActions,
     detailsInitiallyOpen: Boolean,
 ) {
+    state.offer?.let { offer ->
+        Button(
+            onClick = actions.import,
+            enabled = !state.busy && offer.handoff != null,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        ) { Text(offerLabel(offer)) }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilledTonalButton(
             onClick = actions.share,
@@ -198,6 +212,19 @@ private fun Content(
         }
     }
 }
+
+@Composable
+private fun offerLabel(offer: FileOffer): String =
+    when (val handoff = offer.handoff) {
+        is FileHandoff.Stations -> pluralStringResource(
+            R.plurals.files_import_stations, handoff.stations.size, handoff.stations.size,
+        )
+        is FileHandoff.Feeds ->
+            pluralStringResource(R.plurals.files_import_feeds, handoff.urls.size, handoff.urls.size)
+        null -> stringResource(
+            if (offer.feeds) R.string.files_import_feeds_pending else R.string.files_import_stations_pending,
+        )
+    }
 
 @Composable
 private fun Details(state: FileScreenState, info: NativeInspection, actions: FileScreenActions) {

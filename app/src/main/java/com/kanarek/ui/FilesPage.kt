@@ -42,16 +42,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kanarek.HomeActivity
 import com.kanarek.R
+import com.kanarek.data.Station
 import com.kanarek.files.FileEntries
 import com.kanarek.files.FileFilter
+import com.kanarek.files.FileHandoff
+import com.kanarek.files.FileHandoffs
+import com.kanarek.files.FileImports
 import com.kanarek.files.FileListing
 import com.kanarek.files.FileListings
 import com.kanarek.files.FileType
+import com.kanarek.files.Imported
 import com.kanarek.files.NativeFile
 import com.kanarek.files.NativeFiles
 import com.kanarek.files.RecentFile
@@ -59,6 +66,13 @@ import com.kanarek.files.RecentFiles
 import java.time.ZoneId
 
 /** The Files destination: the list of what was opened, and one file at a time on top of it. */
+/** Where Files reaches into the rest of the app. */
+internal class FilesLinks(
+    val stationsChanged: (List<Station>) -> Unit,
+    val feedsAdded: (List<String>) -> Unit,
+    val show: (page: Int) -> Unit,
+)
+
 @Composable
 internal fun FilesPage(
     workspace: FilesWorkspace,
@@ -67,6 +81,7 @@ internal fun FilesPage(
     onMenu: () -> Unit,
     onCodebench: () -> Unit,
     onScan: () -> Unit,
+    links: FilesLinks,
 ) {
     val context = LocalContext.current
     val recents = remember(context) { RecentFiles.of(context) }
@@ -134,6 +149,18 @@ internal fun FilesPage(
         }
     }
 
+    val done = operations.imported
+    val report = done?.let { importReport(it) }.orEmpty()
+    val show = stringResource(R.string.files_import_show)
+    LaunchedEffect(done) {
+        if (done == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar(report, show, duration = SnackbarDuration.Long)
+        operations.importShown()
+        if (result == SnackbarResult.ActionPerformed) {
+            links.show(if (done.feeds) HomeActivity.PAGE_READER else HomeActivity.PAGE_PLAYER)
+        }
+    }
+
     val status: @Composable () -> Unit = {
         Column {
             if (operations.running) {
@@ -150,7 +177,7 @@ internal fun FilesPage(
     val listState = rememberLazyListState()
 
     if (source != null) {
-        OpenFile(workspace, operations, source, history, snackbar, { save.launch(it) }, status)
+        OpenFile(workspace, operations, source, history, links, snackbar, { save.launch(it) }, status)
         return
     }
 
@@ -202,6 +229,7 @@ private fun OpenFile(
     operations: FileOperations,
     source: NativeFile,
     history: List<RecentFile>,
+    links: FilesLinks,
     snackbar: SnackbarHostState,
     launchSave: (Intent) -> Unit,
     status: @Composable () -> Unit,
@@ -240,6 +268,14 @@ private fun OpenFile(
     val named = info?.let { found ->
         entry.name?.let { found.copy(metadata = found.metadata.copy(name = it)) } ?: found
     }
+    val kind = info?.let { FileHandoffs.kindOf(entry.type, it.preview.text) }
+    var handoff by remember(source, workspace.revision) { mutableStateOf<FileHandoff?>(null) }
+    var offered by remember(source, workspace.revision) { mutableStateOf(true) }
+    LaunchedEffect(source, workspace.revision, kind) {
+        if (kind == null) return@LaunchedEffect
+        handoff = FileImports.read(context.applicationContext.contentResolver, source, kind)
+        offered = handoff != null
+    }
     FileScreen(
         FileScreenState(
             entry = entry,
@@ -249,6 +285,7 @@ private fun OpenFile(
             busy = operations.busy,
             message = operations.message,
             canShare = source.uri != null || (source.inlineText?.length ?: 0) <= 64 * 1024,
+            offer = kind?.takeIf { offered }?.let { FileOffer(it == FileType.OPML, handoff) },
         ),
         FileScreenActions(
             back = workspace::close,
@@ -258,10 +295,20 @@ private fun OpenFile(
             hash = { operations.computeHash(source) },
             retry = { workspace.select(source) },
             pickAgain = { operations.openPicker { replacement.launch(arrayOf("*/*")) } },
+            import = { handoff?.let { operations.import(it, links.stationsChanged, links.feedsAdded) } },
         ),
         snackbar = snackbar,
         status = status,
     )
+}
+
+@Composable
+private fun importReport(done: Imported): String {
+    if (done.added == 0) return stringResource(R.string.files_added_nothing)
+    val added = if (done.feeds) R.plurals.files_added_feeds else R.plurals.files_added_stations
+    val report = pluralStringResource(added, done.added, done.added)
+    if (done.present == 0) return report
+    return report + " · " + pluralStringResource(R.plurals.files_already_there, done.present, done.present)
 }
 
 /** The list page around its content: title, scanner, Undo and the button that opens more. */

@@ -93,6 +93,19 @@ class SettingsStore(
         context.dataStore.edit { it[KEY_FEEDS] = raw.trim() }
     }
 
+    /**
+     * Adds to the stored feeds in one transaction: what a screen holds may not have loaded yet.
+     * [base] is an unsaved edit of the list, saved together with the addition.
+     */
+    suspend fun addFeeds(added: List<String>, base: List<String>? = null): Merged<String> {
+        var merged = Merged<String>(emptyList(), 0)
+        context.dataStore.edit { prefs ->
+            merged = mergeFeeds(base ?: decodeFeeds(prefs[KEY_FEEDS]), added)
+            prefs[KEY_FEEDS] = merged.all.joinToString(",")
+        }
+        return merged
+    }
+
     suspend fun setBackendUrl(url: String) {
         context.dataStore.edit { it[KEY_BACKEND] = url.trim() }
     }
@@ -129,6 +142,16 @@ class SettingsStore(
 
     suspend fun setStations(stations: List<Station>) {
         context.dataStore.edit { it[KEY_STATIONS] = M3uCodec.build(stations) }
+    }
+
+    /** Adds to the stored stations in one transaction, like [addFeeds]. */
+    suspend fun addStations(added: List<Station>): Merged<Station> {
+        var merged = Merged<Station>(emptyList(), 0)
+        context.dataStore.edit { prefs ->
+            merged = mergeStations(M3uCodec.parse(prefs[KEY_STATIONS].orEmpty()), added)
+            prefs[KEY_STATIONS] = M3uCodec.build(merged.all)
+        }
+        return merged
     }
 
     suspend fun setLastStationId(id: String) {

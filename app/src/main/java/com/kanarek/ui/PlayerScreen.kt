@@ -152,6 +152,12 @@ internal fun PlayerScreen(
         bound?.setPlaylist(updated)
     }
 
+    // Additions go through the store, which merges with what it holds: [stations] is empty until loaded.
+    suspend fun append(added: List<Station>) {
+        val merged = settings.addStations(added)
+        if (merged.added > 0) bound?.setPlaylist(merged.all)
+    }
+
     fun seedSamples() {
         scope.launch {
             val imported =
@@ -173,8 +179,7 @@ internal fun PlayerScreen(
                     }
                 }
             if (imported.isEmpty()) return@launch
-            val merged = (stations + imported).distinctBy(Station::streamUrl)
-            persist(stationLogos.enrich(merged, backendUrl))
+            append(stationLogos.enrich(imported, backendUrl))
         }
     }
 
@@ -207,8 +212,7 @@ internal fun PlayerScreen(
                     } ?: return@launch
                 val imported = withContext(Dispatchers.Default) { M3uCodec.parse(text) }
                 if (imported.isEmpty()) return@launch
-                val merged = (stations + imported).distinctBy(Station::streamUrl)
-                persist(stationLogos.enrich(merged, backendUrl))
+                append(stationLogos.enrich(imported, backendUrl))
             }
         }
 
@@ -358,7 +362,7 @@ internal fun PlayerScreen(
         StationEditDialog(
             initial = null,
             onSave = { station ->
-                persist((stations + station).distinctBy(Station::id))
+                scope.launch { append(listOf(station)) }
                 uiState = uiState.copy(addDialogVisible = false)
             },
             onDismiss = {
@@ -410,10 +414,7 @@ internal fun PlayerScreen(
             backendUrl = backendUrl,
             existingUrls = remember(stations) { stations.map(Station::streamUrl).toSet() },
             onAdd = { station ->
-                persist(
-                    (stations + station.copy(kind = StationKind.RADIO))
-                        .distinctBy(Station::streamUrl),
-                )
+                scope.launch { append(listOf(station.copy(kind = StationKind.RADIO))) }
             },
             onDismiss = {
                 uiState = uiState.copy(discoveryDialogVisible = false)

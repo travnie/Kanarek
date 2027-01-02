@@ -19,7 +19,8 @@ object M3uCodec {
         var pendingReferrer: String? = null
         var pendingKind: StationKind = StationKind.UNKNOWN
 
-        text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
+        // A byte order mark would turn the header line into a station.
+        text.removePrefix("\uFEFF").lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.forEach { line ->
             when {
                 line.startsWith("#EXTINF", ignoreCase = true) -> {
                     val body = line.substringAfter(':', missingDelimiterValue = "").trim()

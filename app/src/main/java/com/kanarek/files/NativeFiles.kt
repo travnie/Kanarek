@@ -106,6 +106,13 @@ internal object NativeFiles {
         )
     }
 
+    /** The whole file as text, or null when it is longer than [limit] bytes. */
+    suspend fun text(resolver: ContentResolver, source: NativeFile, limit: Int): String? =
+        withContext(Dispatchers.IO) {
+            val bytes = open(resolver, source).use { readPrefix(it, limit + 1) }
+            bytes.takeIf { it.size <= limit }?.decodeToString()
+        }
+
     /** For any name shown to the user: a direction override can fake another extension. */
     fun printable(name: String): String = name.filterNot { it.isISOControl() || it in BIDI_CONTROLS }
 
