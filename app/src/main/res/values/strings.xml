@@ -220,7 +220,7 @@
     <string name="files_remove">Remove</string>
     <string name="files_limit">Select up to 32 files with valid content access.</string>
     <string name="files_shared_text">Shared text</string>
-    <string name="files_unreadable">Cannot read file. Check the network and access, then try again.</string>
+    <string name="files_unreadable">Cannot read file. Check access and the network, or reopen it.</string>
     <string name="files_export_failed">Copy not confirmed. The destination may be empty or incomplete; check or remove it.</string>
     <string name="files_saved">Copy saved</string>
     <string name="files_size">Reported size: %1$d bytes</string>

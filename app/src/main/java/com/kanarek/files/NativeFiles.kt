@@ -47,7 +47,8 @@ internal object NativeFiles {
         withContext(Dispatchers.IO) {
             // Bytes first: opening wakes a cloud provider, so the name query rarely has to wait.
             val prefix = open(resolver, source).use { readPrefix(it, FilePreviews.PREFIX_BYTES + 1) }
-            val metadata = metadata(resolver, source)
+            // Interruptible: waiting for a loading provider must stop when the selection changes.
+            val metadata = runInterruptible { metadata(resolver, source) }
             NativeInspection(
                 metadata,
                 FilePreviews.inspect(prefix.copyOf(minOf(prefix.size, FilePreviews.PREFIX_BYTES)),
@@ -93,8 +94,8 @@ internal object NativeFiles {
         } else if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) {
             return null
         } else {
-            // Offline or locked: not an answer, so a later load asks again.
-            cursor.extras.getString(DocumentsContract.EXTRA_ERROR)?.let { throw IOException("Provider error") }
+            // Offline, locked or gone: not an answer, so a later load asks again.
+            throw IOException("Provider returned no row")
         }
         return FileListing(
             name?.substringAfterLast('/')?.substringAfterLast('\\')

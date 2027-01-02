@@ -216,7 +216,7 @@
     <string name="files_remove">Usuń z listy</string>
     <string name="files_limit">Wybierz do 32 plików z prawidłowym dostępem.</string>
     <string name="files_shared_text">Udostępniony tekst</string>
-    <string name="files_unreadable">Nie można odczytać pliku. Sprawdź sieć i dostęp, potem spróbuj ponownie.</string>
+    <string name="files_unreadable">Nie można odczytać pliku. Sprawdź dostęp i sieć albo otwórz go ponownie.</string>
     <string name="files_export_failed">Nie potwierdzono kopii. Plik docelowy może być pusty lub niekompletny; sprawdź lub usuń go.</string>
     <string name="files_saved">Kopia zapisana</string>
     <string name="files_size">Rozmiar wg dostawcy: %1$d B</string>
