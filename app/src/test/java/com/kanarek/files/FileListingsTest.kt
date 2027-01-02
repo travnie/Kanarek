@@ -104,6 +104,26 @@ class FileListingsTest {
         assertEquals(FileListing("report.pdf", 47), listing)
     }
 
+    class OfflineProvider : ContentProvider() {
+        override fun onCreate() = true
+        override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor =
+            object : MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)) {
+                override fun getExtras() = Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "offline") }
+            }
+
+        override fun getType(uri: Uri): String? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
+        override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?) = 0
+    }
+
+    @Test fun providerErrorIsAFailureNotANamelessFile() {
+        Robolectric.setupContentProvider(OfflineProvider::class.java, "offline.test")
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val uri = Uri.parse("content://offline.test/doc")
+        assertTrue(runCatching { NativeFiles.openable(resolver, uri, null) }.isFailure)
+    }
+
     @Test fun silentProviderIsAFailureNotANamelessFile() {
         val resolver = RuntimeEnvironment.getApplication().contentResolver
         assertTrue(runCatching { NativeFiles.openable(resolver, checkNotNull(file("absent").uri), null) }.isFailure)

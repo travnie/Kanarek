@@ -395,8 +395,11 @@ internal fun NativeFilesScreen(
         }
         items(sources, key = { "work:" + workspace.key(it) }) { file ->
             val listing = workspace.listings[file]
+            // The saved name before the inspected one, which is a placeholder when the provider is silent.
+            val saved = history.firstOrNull { it.uri == file.uri }?.name
             FileRow(
-                file, file == source, listing?.name ?: inspection?.metadata?.name?.takeIf { file == source },
+                file, file == source,
+                listing?.name ?: saved ?: inspection?.metadata?.name?.takeIf { file == source },
                 listing?.size, operations.busy, { workspace.select(file) }, { workspace.remove(file) },
             )
         }
@@ -429,7 +432,11 @@ internal fun NativeFilesScreen(
             when {
                 loaded && operations.failure -> item { Text(stringResource(R.string.files_unreadable)) }
                 inspection == null -> item { CircularProgressIndicator() }
-                else -> inspectionItems(source, inspection, operations) { save.launch(it) }
+                else -> {
+                    val name = workspace.listings[source]?.name ?: history.firstOrNull { it.uri == source.uri }?.name
+                    val info = name?.let { inspection.copy(metadata = inspection.metadata.copy(name = it)) }
+                    inspectionItems(source, info ?: inspection, operations) { save.launch(it) }
+                }
             }
         }
     }
