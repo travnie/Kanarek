@@ -92,6 +92,13 @@ class ScreenshotTest {
                 idle()
                 tabs[onScreen].assertIsSelected()
             }
+            // Files shows its empty state only once the history has loaded off the main thread.
+            if (index == HomeActivity.PAGE_FILES) {
+                compose.waitUntil(5_000) {
+                    idle()
+                    compose.onAllNodes(hasText(app.getString(R.string.files_open))).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
             captureScreenRoboImage("$OUT/$name.png")
         }
     }

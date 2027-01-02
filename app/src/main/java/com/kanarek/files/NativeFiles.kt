@@ -1,6 +1,7 @@
 package com.kanarek.files
 
 import android.content.ContentResolver
+import android.database.Cursor
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
@@ -33,14 +34,21 @@ internal data class NativeInspection(
 )
 
 internal object NativeFiles {
+    /** [FileMetadata.name] when the provider gave none. */
+    const val UNNAMED = "document"
+    private const val LOADING_POLL_MS = 250L
+    private const val LOADING_TIMEOUT_NANOS = 8_000_000_000L
+
     fun allowed(uri: Uri): Boolean =
         uri.scheme == ContentResolver.SCHEME_CONTENT && !uri.authority.isNullOrBlank() &&
             uri.toString().length <= 4096
 
     suspend fun inspect(resolver: ContentResolver, source: NativeFile): NativeInspection =
         withContext(Dispatchers.IO) {
-            val metadata = metadata(resolver, source)
+            // Bytes first: opening wakes a cloud provider, so the name query rarely has to wait.
             val prefix = open(resolver, source).use { readPrefix(it, FilePreviews.PREFIX_BYTES + 1) }
+            // Interruptible: waiting for a loading provider must stop when the selection changes.
+            val metadata = runInterruptible { metadata(resolver, source) }
             NativeInspection(
                 metadata,
                 FilePreviews.inspect(prefix.copyOf(minOf(prefix.size, FilePreviews.PREFIX_BYTES)),
@@ -54,7 +62,7 @@ internal object NativeFiles {
         require(allowed(uri))
         val listing = runCatching { openable(resolver, uri, null) }.getOrDefault(FileListing(null, null))
         return FileMetadata(
-            listing.name ?: "document",
+            listing.name ?: UNNAMED,
             runCatching { resolver.getType(uri) }.getOrNull()?.take(100), listing.size,
         )
     }
@@ -62,18 +70,32 @@ internal object NativeFiles {
     /** Provider-reported name and size, null where it does not say. Throws when it does not answer. */
     fun openable(resolver: ContentResolver, uri: Uri, signal: CancellationSignal?): FileListing {
         require(allowed(uri))
+        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        val deadline = System.nanoTime() + LOADING_TIMEOUT_NANOS
+        while (true) {
+            val answer = resolver.query(uri, columns, null, null, null, signal)
+                ?: throw IOException("No answer from provider")
+            answer.use(::listing)?.let { return it }
+            if (System.nanoTime() >= deadline) throw IOException("Provider still loading")
+            signal?.throwIfCanceled()
+            Thread.sleep(LOADING_POLL_MS)
+        }
+    }
+
+    // Null: cloud providers answer with no row and "still loading" until their session is up.
+    private fun listing(cursor: Cursor): FileListing? {
         var name: String? = null
         var size: Long? = null
-        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-        val answer = resolver.query(uri, columns, null, null, null, signal)
-            ?: throw IOException("No answer from provider")
-        answer.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val n = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                val s = cursor.getColumnIndex(OpenableColumns.SIZE)
-                if (n >= 0 && !cursor.isNull(n)) name = cursor.getString(n)
-                if (s >= 0 && !cursor.isNull(s)) size = cursor.getLong(s).takeIf { it >= 0 }
-            }
+        if (cursor.moveToFirst()) {
+            val n = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            val s = cursor.getColumnIndex(OpenableColumns.SIZE)
+            if (n >= 0 && !cursor.isNull(n)) name = cursor.getString(n)
+            if (s >= 0 && !cursor.isNull(s)) size = cursor.getLong(s).takeIf { it >= 0 }
+        } else if (cursor.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) {
+            return null
+        } else {
+            // Offline, locked or gone: not an answer, so a later load asks again.
+            throw IOException("Provider returned no row")
         }
         return FileListing(
             name?.substringAfterLast('/')?.substringAfterLast('\\')

@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanarek.R
 import com.kanarek.files.FileListing
 import com.kanarek.files.FileListings
@@ -49,6 +50,8 @@ import com.kanarek.files.MAX_WORKSPACE_FILES
 import com.kanarek.files.NativeFile
 import com.kanarek.files.NativeFiles
 import com.kanarek.files.NativeInspection
+import com.kanarek.files.RecentFile
+import com.kanarek.files.RecentFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -60,6 +63,7 @@ internal class FilesWorkspace(
     private val selectedKey: MutableState<String?>,
     private val exportPending: MutableState<Boolean>,
     private val pendingSourceKey: MutableState<String?> = mutableStateOf(null),
+    private val onOpened: (List<Uri>) -> Unit = {},
 ) {
     // Shared text stays in memory; no document content in saved-instance bundles.
     private var inlineFiles by mutableStateOf<List<NativeFile>>(emptyList())
@@ -89,6 +93,7 @@ internal class FilesWorkspace(
         // reinspect it instead of treating a valid duplicate as a limit error.
         uris.firstOrNull()?.let { selectedKey.value = it.toString() }
         revision++
+        onOpened(uris)
         return true
     }
 
@@ -147,8 +152,12 @@ internal fun rememberFilesWorkspace(): FilesWorkspace {
     val selection = rememberSaveable { mutableStateOf<String?>(null) }
     val exportPending = rememberSaveable { mutableStateOf(false) }
     val pendingSourceKey = rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current.applicationContext
     return remember(uris, selection, exportPending, pendingSourceKey) {
-        FilesWorkspace(uris, selection, exportPending, pendingSourceKey)
+        FilesWorkspace(uris, selection, exportPending, pendingSourceKey) { opened ->
+            val open = uris.value.map(Uri::parse).toSet()
+            RecentFiles.post(context) { add(opened, open) }
+        }
     }
 }
 
@@ -345,8 +354,20 @@ internal fun NativeFilesScreen(
         ) { file, listing ->
             // The row may have been removed while the query was running.
             if (file in workspace.sources) workspace.listings[file] = listing
+            val uri = file.uri
+            val name = listing.name
+            if (uri != null && name != null) RecentFiles.post(context) { describe(uri, name) }
         }
     }
+    val recents = remember(context) { RecentFiles.of(context) }
+    val history by recents.files.collectAsStateWithLifecycle()
+    val historyLoaded by recents.loaded.collectAsStateWithLifecycle()
+    // Also on every return to the page, so a grant revoked meanwhile leaves the list.
+    LaunchedEffect(isActive) { RecentFiles.post(context) { reconcile() } }
+    // Files already in the working list are not repeated; with nothing else, no section.
+    val older = history.filterNot { recent -> sources.any { it.uri == recent.uri } }
+    var recentChoice by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val recentExpanded = recentChoice ?: sources.isEmpty()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), operations::receiveFiles)
     val save = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult(), operations::receiveSave)
     LazyColumn(
@@ -355,25 +376,45 @@ internal fun NativeFilesScreen(
     ) {
         val openPicker = { operations.openPicker { picker.launch(arrayOf("*/*")) } }
         item {
-            if (sources.isEmpty()) {
-                FilesEmptyState(!operations.busy, openPicker, onScan, Modifier.fillParentMaxHeight(0.8f))
+            if (sources.isEmpty() && older.isEmpty()) {
+                if (historyLoaded) {
+                    FilesEmptyState(!operations.busy, openPicker, onScan, Modifier.fillParentMaxHeight(0.8f))
+                }
             } else {
                 Text(stringResource(R.string.files_session), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = !operations.busy, onClick = openPicker) {
                         Text(stringResource(R.string.files_open))
                     }
-                    TextButton(enabled = !operations.busy, onClick = workspace::clear) {
-                        Text(stringResource(R.string.files_clear))
+                    if (sources.isNotEmpty()) {
+                        TextButton(enabled = !operations.busy, onClick = workspace::clear) {
+                            Text(stringResource(R.string.files_clear))
+                        }
                     }
                 }
             }
         }
         items(sources, key = { "work:" + workspace.key(it) }) { file ->
             val listing = workspace.listings[file]
+            // A silent provider leaves a placeholder; the saved name is better than that.
+            val saved = history.firstOrNull { it.uri == file.uri }?.name
+            val inspected = inspection?.metadata?.name?.takeIf { file == source }
             FileRow(
-                file, file == source, listing?.name ?: inspection?.metadata?.name?.takeIf { file == source },
+                file, file == source,
+                listing?.name ?: inspected?.takeIf { it != NativeFiles.UNNAMED } ?: saved ?: inspected,
                 listing?.size, operations.busy, { workspace.select(file) }, { workspace.remove(file) },
+            )
+        }
+        if (older.isNotEmpty()) {
+            recentItems(
+                older, recentExpanded, operations.busy,
+                onToggle = { recentChoice = !recentExpanded },
+                onOpen = { operations.receiveFiles(listOf(it)) },
+                onRemove = { uri -> RecentFiles.post(context) { remove(uri) } },
+                onClear = {
+                    val open = sources.mapNotNull { it.uri }.toSet()
+                    RecentFiles.post(context) { clear(open) }
+                },
             )
         }
         operations.message?.let { item { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
@@ -393,7 +434,13 @@ internal fun NativeFilesScreen(
             when {
                 loaded && operations.failure -> item { Text(stringResource(R.string.files_unreadable)) }
                 inspection == null -> item { CircularProgressIndicator() }
-                else -> inspectionItems(source, inspection, operations) { save.launch(it) }
+                else -> {
+                    val name = workspace.listings[source]?.name
+                        ?: inspection.metadata.name.takeIf { it != NativeFiles.UNNAMED }
+                        ?: history.firstOrNull { it.uri == source.uri }?.name
+                    val info = name?.let { inspection.copy(metadata = inspection.metadata.copy(name = it)) }
+                    inspectionItems(source, info ?: inspection, operations) { save.launch(it) }
+                }
             }
         }
     }
@@ -426,6 +473,41 @@ private fun FileRow(
             }
         }
         TextButton(enabled = !busy, onClick = onRemove) { Text(stringResource(R.string.files_remove)) }
+    }
+}
+
+private fun LazyListScope.recentItems(
+    files: List<RecentFile>,
+    expanded: Boolean,
+    busy: Boolean,
+    onToggle: () -> Unit,
+    onOpen: (Uri) -> Unit,
+    onRemove: (Uri) -> Unit,
+    onClear: () -> Unit,
+) {
+    item(key = "recent-header") {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onToggle) { Text(stringResource(R.string.files_recent, files.size)) }
+            if (expanded) {
+                TextButton(enabled = !busy, onClick = onClear) { Text(stringResource(R.string.files_recent_clear)) }
+            }
+        }
+    }
+    if (!expanded) return
+    items(files, key = { "recent:" + it.uri }) { file ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = { onOpen(file.uri) }) {
+                Text(
+                    file.name ?: file.uri.lastPathSegment?.substringAfterLast('/')
+                        ?.filterNot { it.isISOControl() }?.take(100)?.ifBlank { null }
+                        ?: file.uri.authority.orEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            TextButton(enabled = !busy, onClick = { onRemove(file.uri) }) {
+                Text(stringResource(R.string.files_remove))
+            }
+        }
     }
 }
 
