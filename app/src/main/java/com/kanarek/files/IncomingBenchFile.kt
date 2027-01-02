@@ -47,7 +47,7 @@ object IncomingBenchFiles {
 
     fun classify(filename: String, mime: String): BenchFileTarget? {
         val name = filename.lowercase()
-        val media = mime.lowercase().substringBefore(';')
+        val media = mime.substringBefore(';').trim().lowercase()
         if (name.endsWith(".m3u") || name.endsWith(".m3u8") ||
             name.endsWith(".xmltv") ||
             media in setOf("application/vnd.apple.mpegurl", "application/x-mpegurl",
@@ -61,14 +61,16 @@ object IncomingBenchFiles {
         return null
     }
 
+    private fun isXmlMime(mime: String): Boolean =
+        mime.substringBefore(';').trim().lowercase() in setOf("application/xml", "text/xml")
+
     // Files is always available; only specialized single-file imports use a Bench.
     fun destinations(source: IncomingBenchFile): List<BenchFileTarget> =
         if (source.attachmentUris.size > 1) emptyList() else when (source.suggested) {
             BenchFileTarget.CODE -> listOf(BenchFileTarget.CODE)
             BenchFileTarget.STREAM -> listOf(BenchFileTarget.STREAM)
             null -> if (source.filename.endsWith(".xml", true) ||
-                source.mime.equals("application/xml", true) ||
-                source.mime.equals("text/xml", true)
+                isXmlMime(source.mime)
             ) listOf(BenchFileTarget.STREAM)
             else emptyList()
         }
@@ -187,8 +189,7 @@ object IncomingBenchFiles {
             BenchFileTarget.CODE -> "fileInput"
             BenchFileTarget.STREAM -> if (payload.filename.endsWith(".xmltv", true) ||
                 payload.filename.endsWith(".xml", true) ||
-                payload.mime.equals("application/xml", true) ||
-                payload.mime.equals("text/xml", true)
+                isXmlMime(payload.mime)
             ) "epgFile" else "playlistFile"
         }
         val extensionMime = if (payload.target == BenchFileTarget.CODE) {
@@ -201,7 +202,7 @@ object IncomingBenchFiles {
                 else -> null
             }
         } else null
-        val safeMime = (extensionMime ?: payload.mime).takeIf {
+        val safeMime = (extensionMime ?: payload.mime.substringBefore(';').trim()).takeIf {
             it.length <= 100 && it.matches(Regex("[A-Za-z0-9.+_/-]+"))
         } ?: "application/octet-stream"
         val encoded = Base64.encodeToString(payload.bytes, Base64.NO_WRAP)

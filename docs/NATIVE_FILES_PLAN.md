@@ -104,7 +104,7 @@ Fixture corpus: synthetic/public-domain files, deterministic generators, zero-by
 | --- | --- |
 | P0 | This research and plan, separate device/API track. Agree boundaries; rank first spikes. |
 | P1 | Native Files foundation: scoped URI/file descriptor workspace, new Files entry, native metadata/hash/type/text/hex preview and safe save/share. Merged. 4+ MiB streamed input, bounded text shares without URI, both flavors and emulator smoke checked; physical provider/grant lifecycle and actual process death pending. No file mutation. |
-| P1b | Separate Docbench now: retire embedded/hosted route, asset staging and JS bridge; replace smoke with Files and Codebench. Keep upstream Docbench, and Codebench/Streambench integration. |
+| P1b | Implemented in [#341](https://github.com/travnie/Kanarek/pull/341): retire embedded/hosted Docbench route, asset staging and JS bridge; smoke covers Files and Codebench. Upstream Docbench and Codebench/Streambench integration retained. |
 | P2a | PDF viewer duel: PdfRenderer fallback vs Jetpack PDF Compose (or view), including API26/27 and 28+, artifact minSdk/packaging compatibility, large documents and password. Select winner by render/search/accessibility and memory. |
 | P2b | Archive duel: platform/Zip4j vs Commons Compress vs selective libarchive. List, selection, create/extract/test into a chosen safe location; malicious corpus gate. |
 | P2c | Media/image inspector: Media3 Inspector/Coil/ExifInterface vs MediaInfo or Rust tags as separate spike; visible diagnostics and local preview, no background playback regression. |

@@ -45,6 +45,9 @@ class IncomingBenchFilesTest {
     @Test fun xmlKeepsStreambenchOptionAndMultipleAttachmentsStayNative() {
         val xml = IncomingBenchFile(4L, null, "guide.xml", "application/xml", 4L, null)
         assertEquals(listOf(BenchFileTarget.STREAM), IncomingBenchFiles.destinations(xml))
+        assertEquals(listOf(BenchFileTarget.STREAM), IncomingBenchFiles.destinations(
+            xml.copy(filename = "provider-item", mime = "application/xml; charset=utf-8"),
+        ))
         val uris = listOf(Uri.parse("content://files/1"), Uri.parse("content://files/2"))
         val multiple = IncomingBenchFile(5L, uris.first(), "code.png", "image/png", 4L,
             BenchFileTarget.CODE, attachmentUris = uris)
@@ -59,11 +62,12 @@ class IncomingBenchFilesTest {
             PreparedBenchFile(3L, "radio.m3u", "text/plain", byteArrayOf(4), BenchFileTarget.STREAM),
         )
         val epg = IncomingBenchFiles.importJavascript(
-            PreparedBenchFile(4L, "guide.xml", "application/xml", byteArrayOf(5), BenchFileTarget.STREAM),
+            PreparedBenchFile(4L, "provider-item", "application/xml; charset=utf-8", byteArrayOf(5), BenchFileTarget.STREAM),
         )
         assertTrue(image.contains("const input = document.getElementById(\"fileInput\")"))
         assertTrue(playlist.contains("const input = document.getElementById(\"playlistFile\")"))
         assertTrue(epg.contains("const input = document.getElementById(\"epgFile\")"))
+        assertTrue(epg.contains("type: \"application/xml\""))
         for (script in listOf(image, playlist, epg)) {
             assertFalse(script.contains("DocBenchFiles"))
             assertTrue(script.contains("input.files = transfer.files;"))
