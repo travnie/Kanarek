@@ -80,7 +80,7 @@ internal fun FilesPage(
         .filterNot { it.key in workspace.hidden || it.key in workspace.forgotten }
     val sources = entries.map { it.source }
     // Not keyed on the answers: one arriving must not restart the other queries. Coming back to
-    // the page asks again about what stayed unanswered.
+    // the page asks again about whatever a row is still missing.
     LaunchedEffect(sources, workspace.reopened, isActive) {
         // A stuck query can outlive the screen; keep the Activity out of it.
         val resolver = context.applicationContext.contentResolver
@@ -88,7 +88,7 @@ internal fun FilesPage(
             .filter { it.name == null || it.size == null || (it.mime == null && it.type == FileType.OTHER) }
             .map { it.source }
         FileListings.load(
-            unknown.filterNot { workspace.listings[it]?.complete == true },
+            unknown,
             { uri, signal ->
                 NativeFiles.openable(resolver, uri, signal)
                     .copy(mime = runCatching { resolver.getType(uri) }.getOrNull()?.take(100))
