@@ -29,6 +29,12 @@ class FileEntriesTest {
         assertEquals(4L, entries[1].size)
     }
 
+    @Test fun aSavedNameLosesDirectionOverrides() {
+        val history = listOf(saved("report\u202Efdp.exe", 2, 9))
+        val names = FileEntries.merge(emptyList(), history, emptyMap()).map { it.name }
+        assertEquals(listOf("reportfdp.exe"), names)
+    }
+
     @Test fun providerAnswerBeatsTheSavedOneAndSilenceKeepsIt() {
         val history = listOf(saved("old.txt", 2, 9), saved("kept.txt", 2, 8))
         val listings = mapOf(

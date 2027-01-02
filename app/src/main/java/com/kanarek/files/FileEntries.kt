@@ -24,7 +24,8 @@ internal object FileEntries {
         key(source),
         source,
         // What the provider says now beats what was saved; a silent provider keeps the saved one.
-        listing?.name ?: saved?.name,
+        // Cleaned again here: a history written by an older build holds names as they came.
+        (listing?.name ?: saved?.name)?.let(NativeFiles::printable)?.ifBlank { null },
         listing?.size ?: saved?.size ?: source.inlineText?.encodeToByteArray()?.size?.toLong(),
         listing?.mime ?: saved?.mime ?: source.inlineText?.let { "text/plain" },
         saved?.openedAt,
