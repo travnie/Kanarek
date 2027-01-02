@@ -1,8 +1,8 @@
 # Native Files — research & implementation plan
 
-**Status:** P1 foundation implemented ([#340](https://github.com/travnie/Kanarek/pull/340)); independent Docbench boundary adopted. P2+ research pending experiments; no PDF/archive engine selected.
+**Status:** P1 foundation implemented ([#340](https://github.com/travnie/Kanarek/pull/340)); independent Docbench boundary adopted. P1 usability (names, persisted access, Recent) checked on an emulator, phone run pending. P2+ research pending experiments; no PDF/archive engine selected.
 
-**Goal:** Kanarek becomes an Android file workshop, not a wrapper around Docbench. Open, inspect, preview, compare, validate, convert, edit metadata, recover and share files locally. Bench browser products remain independent; their feature inventory and test vectors are useful, their UI/bridge architecture is not the foundation. Device/API work: [DEVICE_API_PLAN.md](DEVICE_API_PLAN.md).
+**Goal:** Kanarek becomes an Android file workshop, not a wrapper around Docbench. Open, inspect, preview, compare, validate, convert, edit metadata, recover and share files locally. Bench browser products remain independent; their feature inventory and test vectors are useful, their UI/bridge architecture is not the foundation. Docbench's feature set is the floor, not the target: native Files should go well beyond it. Device/API work: [DEVICE_API_PLAN.md](DEVICE_API_PLAN.md).
 
 ## Baseline and boundaries
 
@@ -103,7 +103,7 @@ Fixture corpus: synthetic/public-domain files, deterministic generators, zero-by
 | Phase | Deliverable / exit gate |
 | --- | --- |
 | P0 | This research and plan, separate device/API track. Agree boundaries; rank first spikes. |
-| P1 | Native Files foundation: scoped URI/file descriptor workspace, new Files entry, native metadata/hash/type/text/hex preview and safe save/share. Merged. 4+ MiB streamed input, bounded text shares without URI, both flavors and emulator smoke checked; physical provider/grant lifecycle and actual process death pending. No file mutation. |
+| P1 | Native Files foundation: scoped URI/file descriptor workspace, new Files entry, native metadata/hash/type/text/hex preview and safe save/share. Merged. 4+ MiB streamed input, bounded text shares without URI, both flavors and emulator smoke checked. Emulator (API 36): local providers, persisted grants, reboot, shares and copy across process death. Physical device and cloud providers pending. No file mutation. |
 | P1b | Implemented in [#341](https://github.com/travnie/Kanarek/pull/341): retire Docbench’s embedded/hosted route, asset staging and JS bridge; smoke covers Files and Codebench. Upstream Docbench and Codebench/Streambench integration retained. |
 | P2a | PDF viewer duel: PdfRenderer fallback vs Jetpack PDF Compose (or view), including API26/27 and 28+, artifact minSdk/packaging compatibility, large documents and password. Select winner by render/search/accessibility and memory. |
 | P2b | Archive duel: platform/Zip4j vs Commons Compress vs selective libarchive. List, selection, create/extract/test into a chosen safe location; malicious corpus gate. |
