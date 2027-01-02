@@ -7,7 +7,7 @@ Three Android destinations (**News**, **Radio & TV**, **Files**), one portable K
 | Area | Source of truth | Responsibilities |
 | --- | --- | --- |
 | `app/` | Android application | Compose navigation, DataStore, WorkManager, widgets, Media3 service, file picking and Bench WebViews |
-| `shared/src/commonMain/` | Portable domain | Feed parsing, OPML/M3U codecs, state transformations, reader/player models |
+| `shared/src/commonMain/` | Portable domain | Feed parsing, OPML/M3U codecs, file type classification, state transformations, reader/player models |
 | `shared/src/androidMain/` and `iosMain/` | Platform adapters | Platform-specific implementations for shared contracts |
 | `worker/` | Optional edge | Feed aggregation, discovery, scraping, clean article extraction, radio directory, logo lookup and optional state sync |
 | `travnie/twojstar/benches` | Upstream Bench sources | Codebench, Docbench and Streambench browser UIs and independent Workers; Docbench not embedded |

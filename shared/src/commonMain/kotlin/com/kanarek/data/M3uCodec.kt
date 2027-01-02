@@ -101,6 +101,15 @@ object M3uCodec {
         return stations.distinctBy { it.streamUrl }
     }
 
+    /**
+     * True when any line carries an HLS tag (`#EXT-X-...`), after trimming and an optional BOM.
+     * An HLS playlist lists stream segments, not stations, so it must not be offered for import.
+     */
+    fun isHls(text: String): Boolean =
+        text.lineSequence().any { line ->
+            line.trim().removePrefix("\uFEFF").trimStart().startsWith("#EXT-X-")
+        }
+
     /** The same stable id [parse] assigns to this URL. */
     fun idFor(url: String): String = hash(url.trim())
 
