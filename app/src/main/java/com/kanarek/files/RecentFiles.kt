@@ -66,8 +66,9 @@ internal class RecentFiles(
     /** Remembers the files whose sender or provider allows a persisted grant. */
     @Synchronized
     fun add(uris: List<Uri>) {
-        val granted = uris.filter(NativeFiles::allowed).distinct().filter(grants::take)
+        // Read first: a failing read must not leave freshly taken grants behind.
         val stored = read()
+        val granted = uris.filter(NativeFiles::allowed).distinct().filter(grants::take)
         // Entries whose grant was revoked meanwhile go now, not at the next reconcile().
         val heldKeys = grants.held().map { it.grantKey() }.toSet()
         val old = stored.filter { it.uri.grantKey() in heldKeys }
@@ -97,7 +98,11 @@ internal class RecentFiles(
 
     @Synchronized
     fun clear() {
-        if (save(emptyList())) grants.held().forEach(grants::release)
+        val entries = read()
+        if (!save(emptyList())) return
+        // The stored URI keeps the profile id that releasing needs; held() covers strays.
+        entries.forEach { grants.release(it.uri) }
+        grants.held().forEach(grants::release)
     }
 
     // A missing or damaged file is an empty list; reconcile() then releases what it named. Any

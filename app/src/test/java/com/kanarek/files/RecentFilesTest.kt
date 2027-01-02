@@ -21,12 +21,12 @@ class RecentFilesTest {
     private class FakeGrants : UriGrants {
         val held = mutableSetOf<Uri>()
         var refused = emptySet<Uri>()
-        // Like the platform, which reports cross-profile grants without the user id.
-        override fun take(uri: Uri) = (uri !in refused).also { taken ->
-            if (taken) held += uri.buildUpon().encodedAuthority(uri.encodedAuthority?.substringAfterLast('@')).build()
-        }
+        override fun take(uri: Uri) = (uri !in refused).also { if (it) held += uri }
+        // Like the platform: releasing needs the user id, but held() reports URIs without it.
         override fun release(uri: Uri) { held -= uri }
-        override fun held() = held.toSet()
+        override fun held() = held.map {
+            it.buildUpon().encodedAuthority(it.encodedAuthority?.substringAfterLast('@')).build()
+        }.toSet()
     }
 
     private val grants = FakeGrants()
@@ -75,7 +75,9 @@ class RecentFilesTest {
         recents().add(listOf(work))
         val recents = recents().apply { reconcile() }
         assertEquals(listOf(work), recents.uris())
-        assertEquals(1, grants.held.size)
+        assertEquals(setOf(work), grants.held)
+        recents.clear()
+        assertTrue(grants.held.isEmpty())
     }
 
     @Test fun revokedEntryLeavesOnTheNextOpen() {
