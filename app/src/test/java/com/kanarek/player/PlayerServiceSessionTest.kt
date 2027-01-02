@@ -1,5 +1,6 @@
 package com.kanarek.player
 
+import android.content.Intent
 import android.os.Looper
 import androidx.media3.session.MediaSession
 import com.kanarek.data.Station
@@ -59,4 +60,100 @@ class PlayerServiceSessionTest {
         }
         controller.destroy()
     }
+
+    @Test
+    fun widgetNextOnPausedPlaylistPlaysNeighbour() {
+        val controller = Robolectric.buildService(PlayerService::class.java).create()
+        val service = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val session = ReflectionHelpers.getField<MediaSession>(service, "session")
+        setPausedPlaylist(service, listOf(station("1"), station("2"), station("3")), startId = "1")
+        assertFalse(session.player.playWhenReady)
+        assertEquals(0, session.player.currentMediaItemIndex)
+
+        service.onStartCommand(widgetAction(service, PlayerService.ACTION_NEXT), 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue("widget skip must start playback", session.player.playWhenReady)
+        assertEquals(1, session.player.currentMediaItemIndex)
+        assertEquals("2", session.player.currentMediaItem?.mediaId)
+        assertEquals(listOf(session), service.sessions)
+        controller.destroy()
+    }
+
+    @Test
+    fun widgetPreviousOnPausedPlaylistPlaysNeighbour() {
+        val controller = Robolectric.buildService(PlayerService::class.java).create()
+        val service = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val session = ReflectionHelpers.getField<MediaSession>(service, "session")
+        setPausedPlaylist(service, listOf(station("1"), station("2"), station("3")), startId = "2")
+
+        service.onStartCommand(widgetAction(service, PlayerService.ACTION_PREV), 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(session.player.playWhenReady)
+        assertEquals(0, session.player.currentMediaItemIndex)
+        assertEquals("1", session.player.currentMediaItem?.mediaId)
+        controller.destroy()
+    }
+
+    @Test
+    fun widgetSkipsAtListEndsStayAndPlay() {
+        val controller = Robolectric.buildService(PlayerService::class.java).create()
+        val service = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val session = ReflectionHelpers.getField<MediaSession>(service, "session")
+        val stations = listOf(station("1"), station("2"), station("3"))
+
+        setPausedPlaylist(service, stations, startId = "3")
+        service.onStartCommand(widgetAction(service, PlayerService.ACTION_NEXT), 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(session.player.playWhenReady)
+        assertEquals("3", session.player.currentMediaItem?.mediaId)
+
+        setPausedPlaylist(service, stations, startId = "1")
+        service.onStartCommand(widgetAction(service, PlayerService.ACTION_PREV), 0, 2)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(session.player.playWhenReady)
+        assertEquals("1", session.player.currentMediaItem?.mediaId)
+        controller.destroy()
+    }
+
+    @Test
+    fun uiNextOnPausedPlaylistStaysPaused() {
+        val controller = Robolectric.buildService(PlayerService::class.java).create()
+        val service = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+        val session = ReflectionHelpers.getField<MediaSession>(service, "session")
+        setPausedPlaylist(service, listOf(station("1"), station("2")), startId = "1")
+
+        service.next()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse("UI skip must keep the paused state", session.player.playWhenReady)
+        assertEquals(1, session.player.currentMediaItemIndex)
+        controller.destroy()
+    }
+
+    private fun station(id: String) = Station(id, "Station $id", "https://example.com/$id")
+
+    private fun setPausedPlaylist(
+        service: PlayerService,
+        stations: List<Station>,
+        startId: String,
+    ) {
+        ReflectionHelpers.callInstanceMethod<Unit>(
+            service,
+            "setPlaylistInternal",
+            ClassParameter.from(List::class.java, stations),
+            ClassParameter.from(String::class.java, startId),
+            ClassParameter.from(Boolean::class.javaPrimitiveType, false),
+        )
+    }
+
+    private fun widgetAction(
+        service: PlayerService,
+        action: String,
+    ): Intent = PlayerActionAuth.attach(service, Intent(service, PlayerService::class.java).setAction(action))
 }

@@ -327,8 +327,8 @@ class PlayerService : MediaSessionService() {
     ): Int {
         when (intent?.action) {
             ACTION_TOGGLE -> if (PlayerActionAuth.accepts(this, intent)) togglePlayPause()
-            ACTION_NEXT -> if (PlayerActionAuth.accepts(this, intent)) next()
-            ACTION_PREV -> if (PlayerActionAuth.accepts(this, intent)) previous()
+            ACTION_NEXT -> if (PlayerActionAuth.accepts(this, intent)) skipFromWidget(forward = true)
+            ACTION_PREV -> if (PlayerActionAuth.accepts(this, intent)) skipFromWidget(forward = false)
             ACTION_CLOSE -> if (PlayerActionAuth.accepts(this, intent)) close()
         }
         return super.onStartCommand(intent, flags, startId)
@@ -403,6 +403,37 @@ class PlayerService : MediaSessionService() {
         resetFailure()
         activePlayer.seekToPreviousMediaItem()
         activePlayer.prepare()
+    }
+
+    /** Widget Next/Previous. Unlike [next]/[previous] from the app UI, a widget skip always starts
+     *  playback: the widget starts the service with startForegroundService, and Android kills the
+     *  app with ForegroundServiceDidNotStartInTimeException when the service never reaches the
+     *  foreground. On a cold service the stations load like in [togglePlayPause], starting from the
+     *  last station, then step one. The seek calls are the ones [next]/[previous] make, so the list
+     *  ends behave the same. With no stations nothing plays - the same hole [togglePlayPause] has;
+     *  Media3 1.11.1 has no public way to satisfy a foreground-service start without playback. */
+    private fun skipFromWidget(forward: Boolean) {
+        if (activePlayer.mediaItemCount == 0) {
+            scope.launch {
+                val stations = settings.stationsNow()
+                if (stations.isEmpty()) return@launch
+                setPlaylistInternal(
+                    stations,
+                    startId = settings.lastStationIdNow(),
+                    autoplay = false,
+                )
+                skipLoaded(forward)
+            }
+            return
+        }
+        skipLoaded(forward)
+    }
+
+    private fun skipLoaded(forward: Boolean) {
+        resetFailure()
+        if (forward) activePlayer.seekToNextMediaItem() else activePlayer.seekToPreviousMediaItem()
+        activePlayer.prepare()
+        activePlayer.playWhenReady = true
     }
 
     /** Detach the video surface right now, synchronously - call this *before* triggering an
