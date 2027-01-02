@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -172,32 +173,12 @@ internal fun FilesPage(
         return
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.files_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onMenu) {
-                        Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.menu))
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onCodebench) {
-                        Icon(Icons.Filled.QrCodeScanner, contentDescription = Bench.CODE.label)
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (entries.isNotEmpty() && !operations.busy) {
-                ExtendedFloatingActionButton(
-                    onClick = openPicker,
-                    icon = { Icon(Icons.Filled.FolderOpen, contentDescription = null) },
-                    text = { Text(stringResource(R.string.files_open)) },
-                )
-            }
-        },
+    FilesListScaffold(
+        canOpen = entries.isNotEmpty() && !operations.busy,
+        snackbar = snackbar,
+        onMenu = onMenu,
+        onCodebench = onCodebench,
+        onOpen = openPicker,
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         if (entries.isNotEmpty()) {
@@ -229,6 +210,46 @@ internal fun FilesPage(
             FilesEmptyState(!operations.busy, openPicker, onScan, modifier)
         }
     }
+}
+
+/** The list page around its content: title, scanner, Undo and the button that opens more. */
+@Composable
+internal fun FilesListScaffold(
+    canOpen: Boolean,
+    snackbar: SnackbarHostState,
+    onMenu: () -> Unit,
+    onCodebench: () -> Unit,
+    onOpen: () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.files_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onMenu) {
+                        Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.menu))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onCodebench) {
+                        Icon(Icons.Filled.QrCodeScanner, contentDescription = Bench.CODE.label)
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (canOpen) {
+                ExtendedFloatingActionButton(
+                    onClick = onOpen,
+                    icon = { Icon(Icons.Filled.FolderOpen, contentDescription = null) },
+                    text = { Text(stringResource(R.string.files_open)) },
+                )
+            }
+        },
+        content = content,
+    )
 }
 
 /** What an empty workspace offers: the two ways in, and what opening a file does and does not do. */

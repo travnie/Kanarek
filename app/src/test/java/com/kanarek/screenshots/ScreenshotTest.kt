@@ -19,9 +19,16 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -53,6 +60,7 @@ import com.kanarek.ui.FileScreen
 import com.kanarek.ui.FileScreenActions
 import com.kanarek.ui.FileScreenState
 import com.kanarek.ui.FilesList
+import com.kanarek.ui.FilesListScaffold
 import com.kanarek.ui.NowPlayingCard
 import com.kanarek.ui.theme.KanarekTheme
 import com.kanarek.widget.KanarekWidgetProvider
@@ -160,6 +168,30 @@ class ScreenshotTest {
                 onOpen = {}, onRemove = {}, onClear = {},
             )
         }
+
+    private fun listPage(name: String, removed: Boolean) = draw(name) {
+        val snackbar = remember { SnackbarHostState() }
+        if (removed) {
+            LaunchedEffect(Unit) {
+                snackbar.showSnackbar("Usunięto z listy", "Cofnij", duration = SnackbarDuration.Indefinite)
+            }
+        }
+        FilesListScaffold(canOpen = true, snackbar, onMenu = {}, onCodebench = {}, onOpen = {}) { padding ->
+            FilesList(
+                FileEntries.group(sample, FileFilter.ALL, now, ZoneOffset.UTC), FileFilter.ALL, {}, now,
+                busy = false, onOpen = {}, onRemove = {}, onClear = {},
+                modifier = Modifier.fillMaxSize().padding(padding),
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun filesPage() = listPage("files_page_pl", removed = false)
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun filesPageRemoved() = listPage("files_page_removed_pl", removed = true)
 
     private fun file(name: String, open: Boolean = false, failed: Boolean = false) = draw(name) {
         val info = NativeInspection(

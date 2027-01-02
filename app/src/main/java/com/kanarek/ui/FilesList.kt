@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -226,7 +227,10 @@ private fun FileBadge(entry: FileEntry) {
         modifier = Modifier.size(44.dp).clearAndSetSemantics {},
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(fileTag(entry.name, entry.type), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            // Sized in dp: the tag lives in a fixed box, and the name beside it scales.
+            val size = with(LocalDensity.current) { 11.dp.toSp() }
+            val style = MaterialTheme.typography.labelSmall.copy(fontSize = size)
+            Text(fileTag(entry.name, entry.type), style = style, maxLines = 1)
         }
     }
 }
