@@ -211,7 +211,8 @@
     <string name="video_fullscreen_enter">Fullscreen</string>
     <string name="video_fullscreen_exit">Exit fullscreen</string>
     <string name="open_with_title">Open file with Kanarek</string>
-    <string name="open_with_privacy">Files processes documents locally. A hosted Bench\'s scripts will read the selected file in the WebView after your confirmation. Kanarek does not upload it. Bench import is limited to 4 MB.</string>
+    <string name="open_with_files_privacy">Files inspects documents on-device without modifying the source.</string>
+    <string name="open_with_privacy">Files inspects documents locally. A hosted Bench\'s scripts will read the selected file in the WebView after your confirmation. Kanarek does not upload it. Bench import is limited to 4 MB.</string>
     <string name="open_with_offline_privacy">Files and bundled Benches process files on-device. Hosted Benches use their web scripts. Streambench online features contact its backend. Bench import limit: 4 MB.</string>
     <string name="open_with_cancel">Cancel</string>
     <string name="open_with_loading">Reading local file…</string>

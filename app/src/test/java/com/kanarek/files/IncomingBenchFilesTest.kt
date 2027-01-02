@@ -1,6 +1,7 @@
 package com.kanarek.files
 
 import android.net.Uri
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,6 +43,15 @@ class IncomingBenchFilesTest {
         }
     }
 
+    @Test fun unsupportedPlaylistMimeStaysNative() {
+        val mime = "audio/x-scpls"
+        val target = IncomingBenchFiles.classify("radio.pls", mime)
+        assertNull(target)
+        assertTrue(IncomingBenchFiles.destinations(
+            IncomingBenchFile(6L, null, "radio.pls", mime, 4L, target),
+        ).isEmpty())
+    }
+
     @Test fun xmlKeepsStreambenchOptionAndMultipleAttachmentsStayNative() {
         val xml = IncomingBenchFile(4L, null, "guide.xml", "application/xml", 4L, null)
         assertEquals(listOf(BenchFileTarget.STREAM), IncomingBenchFiles.destinations(xml))
@@ -67,7 +77,7 @@ class IncomingBenchFilesTest {
         assertTrue(image.contains("const input = document.getElementById(\"fileInput\")"))
         assertTrue(playlist.contains("const input = document.getElementById(\"playlistFile\")"))
         assertTrue(epg.contains("const input = document.getElementById(\"epgFile\")"))
-        assertTrue(epg.contains("type: \"application/xml\""))
+        assertTrue(epg.contains("type: ${JSONObject.quote("application/xml")}"))
         for (script in listOf(image, playlist, epg)) {
             assertFalse(script.contains("DocBenchFiles"))
             assertTrue(script.contains("input.files = transfer.files;"))

@@ -104,7 +104,7 @@
     <string name="tools_online_unavailable">Brak działającego połączenia z internetem. Pozostajesz w lokalnym Benchu.</string>
     <string name="tools_online_load_failed">Nie udało się wczytać wersji online. Przywrócono wersję offline.</string>
     <string name="tools_hosted_only_load_failed">Nie udało się wczytać narzędzia online. Wróć do narzędzi i spróbuj ponownie.</string>
-    <string name="open_with_offline_privacy">Pliki i wbudowane Benche działają lokalnie. Benche online korzystają ze skryptów internetowych. Funkcje internetowe Streambencha łączą się z jego backendem. Limit importu do Bencha: 4 MB.</string>
+    <string name="open_with_offline_privacy">Pliki są przetwarzane lokalnie w Files i wbudowanych Benchach. Benche online korzystają ze skryptów internetowych. Funkcje internetowe Streambencha łączą się z jego backendem. Limit importu do Bencha: 4 MB.</string>
     <string name="tools_open">Otwórz</string>
     <string name="tools_back">Wróć do narzędzi</string>
     <string name="settings">Ustawienia</string>
@@ -208,7 +208,8 @@
     <string name="video_fullscreen_enter">Pełny ekran</string>
     <string name="video_fullscreen_exit">Zamknij pełny ekran</string>
     <string name="open_with_title">Otwórz plik w Kanarku</string>
-    <string name="open_with_privacy">Pliki działają lokalnie. Po potwierdzeniu skrypty Bencha online odczytają plik w WebView. Kanarek go nie wysyła. Limit importu do Bencha: 4 MB.</string>
+    <string name="open_with_files_privacy">Pliki są sprawdzane na urządzeniu bez zmiany oryginału.</string>
+    <string name="open_with_privacy">Pliki są przetwarzane lokalnie. Po potwierdzeniu skrypty Bencha online odczytają plik w WebView. Kanarek go nie wysyła. Limit importu do Bencha: 4 MB.</string>
     <string name="open_with_cancel">Anuluj</string>
     <string name="open_with_loading">Odczytywanie pliku…</string>
     <string name="open_with_failed">Nie udało się przekazać pliku. Można go otworzyć ręcznie przez systemowy wybór plików w Bench.</string>

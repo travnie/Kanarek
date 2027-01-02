@@ -27,7 +27,7 @@ Third page sits in the existing Compose navigation. Playback stays in Kanarek's 
 ## Files and exports
 
 - Android `ACTION_VIEW` / `ACTION_SEND` / `ACTION_SEND_MULTIPLE` imports use temporary URI grants and a native chooser. Files is always available; general documents, shared text and multiple attachments have no WebView destination. Images may also use Codebench; M3U/XMLTV/XML may use Streambench. All attachment locations checked; any non-content URI rejected; text-only fallback only with no attachments. Null single-stream extras permit ClipData fallback; malformed non-null extras fail closed. Provider metadata queries are independent; ready queued shares retain arrival order, but a stalled provider cannot block other deliveries.
-- Codebench/Streambench imports are read-only and limited to **4 MiB**. Native Files stream operations bypass that cap; inline text shares remain bounded.
+- Kanarek-routed Codebench/Streambench handoffs are read-only and limited to **4 MiB**; the Bench page’s own picker is separate. Native Files stream operations bypass that cap; inline text shares remain bounded.
 - After the user selects a destination, a bounded import script is injected via `evaluateJavascript` only into that Bench's trusted bundled or hosted HTTPS origin. Hosted pages may make their own network requests; this does not guarantee local-only handling.
 - Bundled Blob exports use a chunked receiver with a **32 MiB** limit and `ACTION_CREATE_DOCUMENT`. The user picks where to save; the source URI is not silently overwritten.
 - The scanner interprets common QR payloads (URLs, Wi-Fi, contacts, calendar events, calls/messages, location and text). External actions need an explicit tap. Sensitive Wi-Fi passwords are masked in the preview.

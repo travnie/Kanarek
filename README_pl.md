@@ -59,10 +59,10 @@ Opcjonalny Cloudflare Worker przyspiesza pobieranie i dodaje funkcje sieciowe. N
 ### Narzędzia i Benche
 
 - **Codebench:** tworzenie i skanowanie QR/kodów kreskowych, kafelek szybkich ustawień i potwierdzenie przed akcjami zewnętrznymi.
-- **Files:** lokalna inspekcja plików, metadane, podgląd tekstu/hex, SHA-256, zapisywanie kopii i udostępnianie. Renderowanie PDF i konwersja w planach.
+- **Files:** lokalna inspekcja plików, metadane, podgląd tekstu/hex, SHA-256, zapisywanie kopii i udostępnianie. Renderowanie PDF, konwersja i naprawa w planach; bez wbudowanego Docbencha.
 - **Streambench:** analiza playlist, XMLTV i diagnostyka streamów bez zastępowania odtwarzacza ani bazy stacji Kanarka.
 - Dwa przypięte przenośne buildy w APK z CI (release/preview), izolowane pochodzenie WebView i opcjonalny tryb hostowany.
-- Otwieranie plików przez systemowe Otwórz za pomocą/Udostępnij i, w trybie wbudowanym, eksport przez selektor dokumentów. Limit importu dotyczy Benchów, nie strumieniowych operacji Files; oryginał bez zmian.
+- Otwieranie plików przez systemowe Otwórz za pomocą/Udostępnij oraz zapisywanie kopii w Files i eksport z wbudowanych Benchów przez selektor dokumentów. Limit importu dotyczy Benchów, nie strumieniowych operacji Files; oryginał bez zmian.
 
 Offline dotyczy narzędzi w APK, nie zdalnych streamów, dostawców online ani trybu hostowanego. [Integracja narzędzi](docs/TOOLS_INTEGRATION.md).
 

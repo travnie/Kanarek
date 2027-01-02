@@ -247,6 +247,9 @@ jobs:
               assert headings, f"{title} did not remain open offline"
               if screen == "files":
                   assert any(n.get("text") == "Open files" for n in nodes), "native picker action missing"
+              else:
+                  labels = " ".join((n.get("text", "") + " " + n.get("content-desc", "")) for n in nodes)
+                  assert any(marker in labels for marker in ("Code Bench", "Scan & Read", "Start camera")), "Codebench offline page content missing"
           PY
 
       - name: Upload emulator screenshots

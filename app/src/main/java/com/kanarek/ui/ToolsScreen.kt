@@ -536,12 +536,11 @@ private fun BenchIncomingDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (source.attachmentUris.size > 1) stringResource(R.string.files_attachment_count, source.attachmentUris.size) else source.filename)
                 val targets = IncomingBenchFiles.destinations(source)
-                if (targets.isNotEmpty()) {
-                    Text(stringResource(
-                        if (targets.any { bundledBenches[Bench.valueOf(it.name)] == true }) R.string.open_with_offline_privacy
-                        else R.string.open_with_privacy,
-                    ))
-                }
+                Text(stringResource(when {
+                    targets.isEmpty() -> R.string.open_with_files_privacy
+                    targets.any { bundledBenches[Bench.valueOf(it.name)] == true } -> R.string.open_with_offline_privacy
+                    else -> R.string.open_with_privacy
+                }))
                 TextButton(onClick = { onNativeFiles(source) }) {
                     Text(stringResource(R.string.files_title))
                 }
