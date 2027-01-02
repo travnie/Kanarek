@@ -58,6 +58,8 @@ data class PlayerUiState(
     /** Track cover announced in-stream (ICY StreamUrl); null when the stream sends no image link. */
     val streamArtworkUrl: String? = null,
     val failure: PlayerFailure? = null,
+    /** Something has played since the service started, not just been restored. */
+    val hasPlayed: Boolean = false,
 ) {
     val currentStation: Station? get() = stations.getOrNull(currentIndex)
 }
@@ -194,10 +196,7 @@ class PlayerService : MediaSessionService() {
                     playWhenReady: Boolean,
                     reason: Int,
                 ) {
-                    // The UI binds locally, so no controller registers the session. Unregistered,
-                    // media3 keeps no foreground service and Android ends background playback.
-                    // Added on first play, not in onCreate: browsing stations shows no notification.
-                    if (playWhenReady) addSession(session)
+                    if (playWhenReady) onPlaybackRequested()
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -522,7 +521,7 @@ class PlayerService : MediaSessionService() {
             }
         }
         // A receiver that is already playing fires no playWhenReady change.
-        if (target.playWhenReady) addSession(session)
+        if (target.playWhenReady) onPlaybackRequested()
         pushState()
     }
 
@@ -625,6 +624,14 @@ class PlayerService : MediaSessionService() {
         } else {
             getString(R.string.player_error_retry_hint, base)
         }
+    }
+
+    private fun onPlaybackRequested() {
+        // The UI binds locally, so no controller registers the session. Unregistered, media3
+        // keeps no foreground service and Android ends background playback. Added on first
+        // play, not in onCreate: browsing stations shows no notification.
+        addSession(session)
+        _uiState.value = _uiState.value.copy(hasPlayed = true)
     }
 
     private fun pushState() {

@@ -238,4 +238,7 @@
     <string name="files_attachment_count">Załączone pliki: %1$d</string>
     <string name="files_pending_shares">Niektóre oczekujące udostępnienia mogły zostać utracone po odtworzeniu aplikacji; udostępnij brakujące pliki ponownie.</string>
     <string name="files_io_timeout">Dostawca pliku nie odpowiedział na czas. Otwórz plik ponownie lub wybierz innego dostawcę.</string>
+    <string name="now_playing_live">Na żywo</string>
+    <string name="now_playing_paused">Wstrzymane</string>
+    <string name="now_playing_open">Otwórz Radio i TV</string>
 </resources>

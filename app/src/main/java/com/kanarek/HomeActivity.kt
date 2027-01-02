@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -52,7 +53,9 @@ import com.kanarek.player.PlayerActionAuth
 import com.kanarek.player.PlayerService
 import com.kanarek.data.NewsRepository
 import com.kanarek.data.SettingsStore
+import com.kanarek.ui.NowPlayingBar
 import com.kanarek.ui.PlayerScreen
+import com.kanarek.ui.rememberPlayerService
 import com.kanarek.ui.ReaderScreen
 import com.kanarek.ui.ToolsScreen
 import com.kanarek.ui.rememberFilesWorkspace
@@ -229,6 +232,7 @@ private fun HomeShell(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val pagerState = rememberPagerState(initialPage = requestedPage) { PAGE_COUNT }
     val workspace = rememberFilesWorkspace()
+    val playerService = rememberPlayerService()
     LaunchedEffect(pagerState.currentPage) { onPageChanged(pagerState.currentPage) }
 
     // External page requests (widget deep-link via onNewIntent) steer the pager.
@@ -323,25 +327,32 @@ private fun HomeShell(
             // Scaffold must not add system-bar padding of its own.
             contentWindowInsets = WindowInsets(0.dp),
             bottomBar = {
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = pagerState.currentPage == HomeActivity.PAGE_READER,
-                        onClick = { goTo(HomeActivity.PAGE_READER) },
-                        icon = { Icon(Icons.Filled.Article, contentDescription = null) },
-                        label = { Text(stringResource(R.string.home_news)) },
+                Column {
+                    NowPlayingBar(
+                        service = playerService,
+                        visible = pagerState.currentPage != HomeActivity.PAGE_PLAYER,
+                        onOpenPlayer = { goTo(HomeActivity.PAGE_PLAYER) },
                     )
-                    NavigationBarItem(
-                        selected = pagerState.currentPage == HomeActivity.PAGE_PLAYER,
-                        onClick = { goTo(HomeActivity.PAGE_PLAYER) },
-                        icon = { Icon(Icons.Filled.Radio, contentDescription = null) },
-                        label = { Text(stringResource(R.string.player_title)) },
-                    )
-                    NavigationBarItem(
-                        selected = pagerState.currentPage == HomeActivity.PAGE_TOOLS,
-                        onClick = { goTo(HomeActivity.PAGE_TOOLS) },
-                        icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-                        label = { Text(stringResource(R.string.tools_title)) },
-                    )
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = pagerState.currentPage == HomeActivity.PAGE_READER,
+                            onClick = { goTo(HomeActivity.PAGE_READER) },
+                            icon = { Icon(Icons.Filled.Article, contentDescription = null) },
+                            label = { Text(stringResource(R.string.home_news)) },
+                        )
+                        NavigationBarItem(
+                            selected = pagerState.currentPage == HomeActivity.PAGE_PLAYER,
+                            onClick = { goTo(HomeActivity.PAGE_PLAYER) },
+                            icon = { Icon(Icons.Filled.Radio, contentDescription = null) },
+                            label = { Text(stringResource(R.string.player_title)) },
+                        )
+                        NavigationBarItem(
+                            selected = pagerState.currentPage == HomeActivity.PAGE_TOOLS,
+                            onClick = { goTo(HomeActivity.PAGE_TOOLS) },
+                            icon = { Icon(Icons.Filled.Build, contentDescription = null) },
+                            label = { Text(stringResource(R.string.tools_title)) },
+                        )
+                    }
                 }
             },
         ) { padding ->
@@ -370,6 +381,7 @@ private fun HomeShell(
                     HomeActivity.PAGE_PLAYER ->
                         PlayerScreen(
                             settings = settings,
+                            bound = playerService,
                             isActive = pagerState.currentPage == HomeActivity.PAGE_PLAYER,
                             onMenu = openMenu,
                         )

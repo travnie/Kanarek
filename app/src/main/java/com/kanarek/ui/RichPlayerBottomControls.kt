@@ -254,7 +254,7 @@ private fun PlayerControlButtons(
 }
 
 @Composable
-private fun RichStationLogo(
+internal fun RichStationLogo(
     station: Station,
     artworkUrl: String?,
     size: Dp,

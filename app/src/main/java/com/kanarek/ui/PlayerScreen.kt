@@ -1,13 +1,9 @@
 package com.kanarek.ui
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.IBinder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,7 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The radio/IPTV page. This function owns service binding, effects and persistence while visual
+ * The radio/IPTV page. This function owns effects and persistence while visual
  * components and pure station-list state live in PlayerComponents, PlayerDialogs and
  * PlayerUiModels.
  */
@@ -51,35 +47,13 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PlayerScreen(
     settings: SettingsStore,
+    bound: PlayerService?,
     isActive: Boolean,
     onMenu: () -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-
-    var bound by remember { mutableStateOf<PlayerService?>(null) }
-    DisposableEffect(Unit) {
-        val connection =
-            object : ServiceConnection {
-                override fun onServiceConnected(
-                    name: ComponentName?,
-                    binder: IBinder?,
-                ) {
-                    bound = (binder as? PlayerService.LocalBinder)?.service
-                }
-
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    bound = null
-                }
-            }
-        context.bindService(
-            Intent(context, PlayerService::class.java),
-            connection,
-            Context.BIND_AUTO_CREATE,
-        )
-        onDispose { context.unbindService(connection) }
-    }
 
     var playerState by remember { mutableStateOf(PlayerUiState()) }
     LaunchedEffect(bound) {
