@@ -286,7 +286,10 @@ class PlayerService : MediaSessionService() {
         PendingIntent.getActivity(
             this,
             0,
+            // The action keeps this apart from the news notification's PendingIntent, which has the
+            // same component and request code; extras do not tell PendingIntents apart.
             Intent(this, HomeActivity::class.java)
+                .setAction(ACTION_OPEN_PLAYER)
                 .putExtra(HomeActivity.EXTRA_PAGE, HomeActivity.PAGE_PLAYER),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -314,8 +317,16 @@ class PlayerService : MediaSessionService() {
             ACTION_TOGGLE -> if (PlayerActionAuth.accepts(this, intent)) togglePlayPause()
             ACTION_NEXT -> if (PlayerActionAuth.accepts(this, intent)) next()
             ACTION_PREV -> if (PlayerActionAuth.accepts(this, intent)) previous()
+            ACTION_CLOSE -> if (PlayerActionAuth.accepts(this, intent)) close()
         }
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    /** "Close app": ends playback on a cast receiver too, even with an outside controller still bound. */
+    private fun close() {
+        retryJob?.cancel()
+        activePlayer.stop()
+        pauseAllPlayersAndStopSelf()
     }
 
     fun setPlaylist(stations: List<Station>) {
@@ -684,6 +695,8 @@ class PlayerService : MediaSessionService() {
 
     companion object {
         const val ACTION_TOGGLE = "com.kanarek.player.action.TOGGLE"
+        const val ACTION_CLOSE = "com.kanarek.player.action.CLOSE"
+        private const val ACTION_OPEN_PLAYER = "com.kanarek.player.action.OPEN_PLAYER"
         const val ACTION_NEXT = "com.kanarek.player.action.NEXT"
         const val ACTION_PREV = "com.kanarek.player.action.PREV"
 
