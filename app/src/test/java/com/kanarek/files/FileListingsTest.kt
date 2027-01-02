@@ -70,6 +70,6 @@ class FileListingsTest {
 
     @Test fun silentProviderIsAFailureNotANamelessFile() {
         val resolver = RuntimeEnvironment.getApplication().contentResolver
-        assertTrue(runCatching { NativeFiles.openable(resolver, file("absent").uri!!, null) }.isFailure)
+        assertTrue(runCatching { NativeFiles.openable(resolver, checkNotNull(file("absent").uri), null) }.isFailure)
     }
 }

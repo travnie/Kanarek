@@ -21,7 +21,7 @@ internal object FileListings {
     private const val CONCURRENCY = 4
     private const val TIMEOUT_MS = 10_000L
 
-    private class Query(val signal: CancellationSignal, val result: Deferred<FileListing?>)
+    private data class Query(val signal: CancellationSignal, val result: Deferred<FileListing?>)
 
     // A provider may ignore cancellation and keep its thread. Queries run on their own capped
     // pool, one per URI, so they can neither pile up nor starve Dispatchers.IO.
@@ -57,9 +57,13 @@ internal object FileListings {
         }
         current.result.invokeOnCompletion { running.remove(uri, current) }
         // Already given up on and still stuck: don't spend a permit on it again.
-        if (current.signal.isCanceled && !current.result.isCompleted) return null
+        if (current.signal.isCanceled) return null
         val listing = withTimeoutOrNull(timeoutMs) { current.result.await() }
-        if (!current.result.isCompleted) current.signal.cancel()
+        if (!current.result.isCompleted) {
+            current.signal.cancel()
+            // Drops a query still queued for a thread, so a later load can ask again.
+            current.result.cancel()
+        }
         return listing
     }
 }
