@@ -53,17 +53,17 @@ internal object FileListings {
     ): FileListing? {
         val current = running.computeIfAbsent(uri) {
             val signal = CancellationSignal()
-            Query(signal, detached.async { runCatching { query(uri, signal) }.getOrNull() })
+            val result = detached.async {
+                // Given up while queued for a thread: finish at once, so a later load can ask again.
+                if (signal.isCanceled) null else runCatching { query(uri, signal) }.getOrNull()
+            }
+            Query(signal, result)
         }
         current.result.invokeOnCompletion { running.remove(uri, current) }
         // Already given up on and still stuck: don't spend a permit on it again.
-        if (current.signal.isCanceled) return null
+        if (current.signal.isCanceled && !current.result.isCompleted) return null
         val listing = withTimeoutOrNull(timeoutMs) { current.result.await() }
-        if (!current.result.isCompleted) {
-            current.signal.cancel()
-            // Drops a query still queued for a thread, so a later load can ask again.
-            current.result.cancel()
-        }
+        if (!current.result.isCompleted) current.signal.cancel()
         return listing
     }
 }
