@@ -201,19 +201,18 @@ class PlayerWidgetProvider : AppWidgetProvider() {
                     else -> R.string.action_play
                 }
             setContentDescription(R.id.player_play_pause, context.getString(actionDescription))
-            setOnClickPendingIntent(
-                R.id.player_play_pause,
-                widgetActionIntent(context, appWidgetId, ACTION_TOGGLE),
-            )
+            // With nothing to play, a foreground service could not start playback and would crash
+            // the app: open it instead, where stations are added.
+            fun action(name: String) =
+                if (state.station == null) {
+                    openAppIntent(context, appWidgetId)
+                } else {
+                    widgetActionIntent(context, appWidgetId, name)
+                }
+            setOnClickPendingIntent(R.id.player_play_pause, action(ACTION_TOGGLE))
             if (sizeClass != WidgetSizeClass.COMPACT) {
-                setOnClickPendingIntent(
-                    R.id.player_next,
-                    widgetActionIntent(context, appWidgetId, ACTION_NEXT),
-                )
-                setOnClickPendingIntent(
-                    R.id.player_prev,
-                    widgetActionIntent(context, appWidgetId, ACTION_PREV),
-                )
+                setOnClickPendingIntent(R.id.player_next, action(ACTION_NEXT))
+                setOnClickPendingIntent(R.id.player_prev, action(ACTION_PREV))
             }
         }
 

@@ -4,10 +4,12 @@ import android.content.Intent
 import android.os.Looper
 import androidx.media3.session.MediaSession
 import com.kanarek.data.Station
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -65,7 +67,7 @@ class PlayerServiceSessionTest {
     fun widgetNextOnPausedPlaylistPlaysNeighbour() {
         val controller = Robolectric.buildService(PlayerService::class.java).create()
         val service = controller.get()
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitRestore(service)
         val session = ReflectionHelpers.getField<MediaSession>(service, "session")
         setPausedPlaylist(service, listOf(station("1"), station("2"), station("3")), startId = "1")
         assertFalse(session.player.playWhenReady)
@@ -85,7 +87,7 @@ class PlayerServiceSessionTest {
     fun widgetPreviousOnPausedPlaylistPlaysNeighbour() {
         val controller = Robolectric.buildService(PlayerService::class.java).create()
         val service = controller.get()
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitRestore(service)
         val session = ReflectionHelpers.getField<MediaSession>(service, "session")
         setPausedPlaylist(service, listOf(station("1"), station("2"), station("3")), startId = "2")
 
@@ -102,7 +104,7 @@ class PlayerServiceSessionTest {
     fun widgetSkipsAtListEndsStayAndPlay() {
         val controller = Robolectric.buildService(PlayerService::class.java).create()
         val service = controller.get()
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitRestore(service)
         val session = ReflectionHelpers.getField<MediaSession>(service, "session")
         val stations = listOf(station("1"), station("2"), station("3"))
 
@@ -124,7 +126,7 @@ class PlayerServiceSessionTest {
     fun uiNextOnPausedPlaylistStaysPaused() {
         val controller = Robolectric.buildService(PlayerService::class.java).create()
         val service = controller.get()
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitRestore(service)
         val session = ReflectionHelpers.getField<MediaSession>(service, "session")
         setPausedPlaylist(service, listOf(station("1"), station("2")), startId = "1")
 
@@ -134,6 +136,16 @@ class PlayerServiceSessionTest {
         assertFalse("UI skip must keep the paused state", session.player.playWhenReady)
         assertEquals(1, session.player.currentMediaItemIndex)
         controller.destroy()
+    }
+
+    private fun awaitRestore(service: PlayerService) {
+        val job = ReflectionHelpers.getField<Job>(service, "restoreJob")
+        repeat(500) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (job.isCompleted) return
+            Thread.sleep(10)
+        }
+        fail("startup restore did not finish")
     }
 
     private fun station(id: String) = Station(id, "Station $id", "https://example.com/$id")

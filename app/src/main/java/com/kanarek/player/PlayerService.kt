@@ -130,6 +130,7 @@ class PlayerService : MediaSessionService() {
     private lateinit var playerListener: Player.Listener
     private val failureMachine = PlayerFailureMachine()
     private var retryJob: Job? = null
+    private var restoreJob: Job? = null
     private var retryGeneration = 0L
 
     /** A flaky stream can briefly reach isPlaying/STATE_READY before failing again. Only clearing
@@ -265,7 +266,7 @@ class PlayerService : MediaSessionService() {
                 switchTo(cast ?: player)
             }
 
-        scope.launch {
+        restoreJob = scope.launch {
             val stations = settings.stationsNow()
             if (stations.isNotEmpty()) {
                 if (activePlayer === player) {
@@ -405,28 +406,15 @@ class PlayerService : MediaSessionService() {
         activePlayer.prepare()
     }
 
-    /** Widget Next/Previous. Unlike [next]/[previous] from the app UI, a widget skip always starts
-     *  playback: the widget starts the service with startForegroundService, and Android kills the
-     *  app with ForegroundServiceDidNotStartInTimeException when the service never reaches the
-     *  foreground. On a cold service the stations load like in [togglePlayPause], starting from the
-     *  last station, then step one. The seek calls are the ones [next]/[previous] make, so the list
-     *  ends behave the same. With no stations nothing plays - the same hole [togglePlayPause] has;
-     *  Media3 1.11.1 has no public way to satisfy a foreground-service start without playback. */
+    /** Widget Next/Previous. Unlike [next]/[previous] from the app UI these always start playback:
+     *  the widget uses startForegroundService, and Android kills the app if the service never
+     *  reaches the foreground. */
     private fun skipFromWidget(forward: Boolean) {
-        if (activePlayer.mediaItemCount == 0) {
-            scope.launch {
-                val stations = settings.stationsNow()
-                if (stations.isEmpty()) return@launch
-                setPlaylistInternal(
-                    stations,
-                    startId = settings.lastStationIdNow(),
-                    autoplay = false,
-                )
-                skipLoaded(forward)
-            }
-            return
+        scope.launch {
+            // A cold service is still restoring its playlist; a second load would race it.
+            restoreJob?.join()
+            if (activePlayer.mediaItemCount > 0) skipLoaded(forward)
         }
-        skipLoaded(forward)
     }
 
     private fun skipLoaded(forward: Boolean) {
