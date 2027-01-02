@@ -254,8 +254,12 @@ internal class FileOperations(
         val uri = source.uri ?: return
         val meta = result.metadata
         val name = meta.name.takeIf { it != NativeFiles.UNNAMED }
-        val known = workspace.listings[source]
-        workspace.listings[source] = FileListing(name ?: known?.name, meta.size ?: known?.size, meta.mime ?: known?.mime)
+        // A provider that told nothing is not an answer: the list asks it again.
+        if (name != null || meta.size != null || meta.mime != null) {
+            val known = workspace.listings[source]
+            workspace.listings[source] =
+                FileListing(name ?: known?.name, meta.size ?: known?.size, meta.mime ?: known?.mime)
+        }
         RecentFiles.post(context) { describe(uri, name, meta.size, meta.mime) }
     }
 

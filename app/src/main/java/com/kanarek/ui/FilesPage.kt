@@ -210,7 +210,8 @@ private fun OpenFile(
         if (uri != null) {
             operations.receiveFiles(listOf(uri))
             if (old != null && old != uri && workspace.selected?.uri == uri) {
-                replaced = old.toString()
+                // Picking again after a candidate that failed still replaces the original entry.
+                if (old.toString() != replacedBy) replaced = old.toString()
                 replacedBy = uri.toString()
             }
         }
@@ -218,7 +219,7 @@ private fun OpenFile(
     val read = loaded && operations.inspection != null
     LaunchedEffect(source, read) {
         val old = replaced
-        if (old != null && read && source.uri?.toString() == replacedBy) {
+        if (old != null && old != replacedBy && read && source.uri?.toString() == replacedBy) {
             val gone = Uri.parse(old)
             workspace.drop(gone)
             RecentFiles.post(context) { remove(gone) }

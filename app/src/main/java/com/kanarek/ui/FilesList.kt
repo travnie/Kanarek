@@ -49,12 +49,13 @@ import com.kanarek.files.FileEntry
 import com.kanarek.files.FileFilter
 import com.kanarek.files.FileGroups
 import com.kanarek.files.FileType
+import com.kanarek.files.NativeFiles
 
 /** The name a row and the file screen show, down to the last resort. */
 @Composable
 internal fun fileTitle(entry: FileEntry): String =
     entry.name
-        ?: entry.source.uri?.lastPathSegment?.substringAfterLast('/')?.filterNot { it.isISOControl() }
+        ?: entry.source.uri?.lastPathSegment?.substringAfterLast('/')?.let(NativeFiles::printable)
             ?.take(100)?.ifBlank { null }
         ?: entry.source.uri?.authority
         ?: stringResource(R.string.files_shared_text)

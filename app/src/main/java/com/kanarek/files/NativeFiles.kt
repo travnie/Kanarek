@@ -101,11 +101,13 @@ internal object NativeFiles {
         }
         return FileListing(
             name?.substringAfterLast('/')?.substringAfterLast('\\')
-                // Direction overrides can make a name look like it has another extension.
-                ?.filterNot { it.isISOControl() || it in BIDI_CONTROLS }?.take(150)?.ifBlank { null },
+                ?.let(::printable)?.take(150)?.ifBlank { null },
             size,
         )
     }
+
+    /** For any name shown to the user: a direction override can fake another extension. */
+    fun printable(name: String): String = name.filterNot { it.isISOControl() || it in BIDI_CONTROLS }
 
     private fun open(resolver: ContentResolver, source: NativeFile): InputStream {
         source.inlineText?.let { return ByteArrayInputStream(it.encodeToByteArray()) }
