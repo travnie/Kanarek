@@ -413,9 +413,14 @@ class PlayerService : MediaSessionService() {
         scope.launch {
             // A cold service is still restoring its playlist; a second load would race it.
             restoreJob?.join()
-            // Still empty with stations saved: restored from a backup since, or an empty cast queue.
+            // Still empty with stations saved, e.g. restored from a backup since.
             if (activePlayer.mediaItemCount == 0) {
-                setPlaylistInternal(settings.stationsNow(), settings.lastStationIdNow(), autoplay = false)
+                val stations = settings.stationsNow()
+                val startId = settings.lastStationIdNow()
+                // A cast receiver's queue may not be in the timeline yet: never overwrite it.
+                if (activePlayer === player && player.mediaItemCount == 0) {
+                    setPlaylistInternal(stations, startId, autoplay = false)
+                }
             }
             if (activePlayer.mediaItemCount > 0) skipLoaded(forward)
         }

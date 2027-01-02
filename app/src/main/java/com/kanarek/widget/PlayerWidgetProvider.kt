@@ -209,13 +209,12 @@ class PlayerWidgetProvider : AppWidgetProvider() {
                 } else {
                     widgetActionIntent(context, appWidgetId, name)
                 }
-            if (state.station == null) {
-                val open = context.getString(R.string.player_widget_open_to_add)
-                setContentDescription(R.id.player_play_pause, open)
-                if (sizeClass != WidgetSizeClass.COMPACT) {
-                    setContentDescription(R.id.player_next, open)
-                    setContentDescription(R.id.player_prev, open)
-                }
+            // Set in both states: a launcher may reapply these views onto the previous ones.
+            val open = context.getString(R.string.player_widget_open_to_add).takeIf { state.station == null }
+            open?.let { setContentDescription(R.id.player_play_pause, it) }
+            if (sizeClass != WidgetSizeClass.COMPACT) {
+                setContentDescription(R.id.player_next, open ?: context.getString(R.string.action_next))
+                setContentDescription(R.id.player_prev, open ?: context.getString(R.string.action_previous))
             }
             setOnClickPendingIntent(R.id.player_play_pause, action(ACTION_TOGGLE))
             if (sizeClass != WidgetSizeClass.COMPACT) {
