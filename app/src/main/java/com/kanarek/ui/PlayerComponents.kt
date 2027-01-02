@@ -99,6 +99,7 @@ internal data class PlayerTopBarActions(
     val onOpenMore: () -> Unit,
     val onDismissMore: () -> Unit,
     val onSeedSamples: () -> Unit,
+    val onStreambench: () -> Unit,
 )
 
 internal data class PlayerControlActions(
@@ -173,6 +174,16 @@ internal fun PlayerTopBar(
                     onClick = {
                         actions.onDismissMore()
                         actions.onSeedSamples()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(Bench.STREAM.label) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.Tv, contentDescription = null)
+                    },
+                    onClick = {
+                        actions.onDismissMore()
+                        actions.onStreambench()
                     },
                 )
             }

@@ -50,9 +50,21 @@ internal class RecentFiles(
     private val store = AtomicFile(storage)
     private val published = MutableStateFlow<List<RecentFile>>(emptyList())
     val files: StateFlow<List<RecentFile>> get() = published
+    private val settled = MutableStateFlow(false)
+
+    /** False until a [reconcile] has run: an empty [files] does not mean no history yet. */
+    val loaded: StateFlow<Boolean> get() = settled
+
+    fun reconcile() {
+        try {
+            dropRevoked()
+        } finally {
+            settled.value = true
+        }
+    }
 
     @Synchronized
-    fun reconcile() {
+    private fun dropRevoked() {
         val held = grants.held()
         val heldKeys = held.map { it.grantKey() }.toSet()
         val stored = read()

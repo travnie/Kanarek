@@ -1,6 +1,6 @@
 # Tools and Benches
 
-**Tools** destination provides native Files and embeds Codebench and Streambench; upstream web products and their Workers stay in [travnie/twojstar/benches](https://github.com/travnie/twojstar/tree/main/benches). Implementation guide, not an unmerged-PR plan.
+Native Files is a top-level destination. Codebench (scanner icon in Files) and Streambench (Radio & TV menu) are embedded and open over the current page; upstream web products and their Workers stay in [travnie/twojstar/benches](https://github.com/travnie/twojstar/tree/main/benches). Implementation guide, not an unmerged-PR plan.
 
 ## Native direction
 
@@ -14,7 +14,7 @@
 | Codebench | QR/barcode generation and scanning | Camera permission; scan result preview; Quick Settings Scan tile |
 | Streambench | M3U inspection, XMLTV and stream diagnostics | Open/share playlists; provider/relay operations remain online |
 
-Third page sits in the existing Compose navigation. Playback stays in Kanarek's `PlayerService`, stations remain Kanarek-owned; Streambench is a workshop, **not** another player or station database.
+Benches sit above the existing Compose navigation. Playback stays in Kanarek's `PlayerService`, stations remain Kanarek-owned; Streambench is a workshop, **not** another player or station database.
 
 ## Offline and online
 
@@ -49,13 +49,13 @@ The native WebView bridge is deliberately constrained:
 
 ## Constraints and follow-up validation
 
-**Export or save before leaving a Bench.** Switching to News or Radio & TV, or returning to the Tools hub, destroys the Bench WebView and discards unsaved in-memory edits.
+**Export or save before leaving a Bench.** Closing a Bench, including by a notification or widget tap that asks for another page, destroys its WebView and discards unsaved in-memory edits.
 
 - Bundled tools can work offline; remote stream playback, Streambench providers/relay and hosted mode require connectivity.
 - Keep upstream Bench source, deployment and test ownership in `twojstar`. Update the single staging pin and both hashes together, never the generated HTML by hand.
 - Import is not an implicit merge into Kanarek's stations. Preserve original playlist directives; Kanarek's M3U codec is not a lossless Streambench replacement.
 - Real-device checks are still needed for QR camera, native file provider access/export, playlist fidelity, WebView memory, back navigation, sharing and both release flavors.
-- A shortcut/widget for opening Tools or documents, and richer cross-Bench handoffs, are future work; not advertised as shipped features.
+- A shortcut/widget for opening Files or documents, and richer cross-Bench handoffs, are future work; not advertised as shipped features.
 - CI's `kanarek-preview-apk` artifact is `com.kanarek.preview` and can be installed beside the signed release. The ordinary `kanarek-debug-apk` cannot update a differently signed release.
 
 Relevant code: `HomeActivity.kt`, `ToolsScreen.kt`, `BenchWebView.kt`, `OfflineBenches.kt`, `IncomingBenchFile.kt`, `BenchExports.kt`, `ScanTileService.kt` and `.github/scripts/stage-benches.sh`. See [Architecture](ARCHITECTURE.md) and [Development](DEVELOPMENT.md).

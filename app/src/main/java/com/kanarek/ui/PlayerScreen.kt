@@ -1,13 +1,9 @@
 package com.kanarek.ui
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.IBinder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -20,6 +16,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The radio/IPTV page. This function owns service binding, effects and persistence while visual
+ * The radio/IPTV page. This function owns effects and persistence while visual
  * components and pure station-list state live in PlayerComponents, PlayerDialogs and
  * PlayerUiModels.
  */
@@ -51,35 +48,17 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PlayerScreen(
     settings: SettingsStore,
+    service: PlayerService?,
     isActive: Boolean,
     onMenu: () -> Unit,
+    onStreambench: () -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
 
-    var bound by remember { mutableStateOf<PlayerService?>(null) }
-    DisposableEffect(Unit) {
-        val connection =
-            object : ServiceConnection {
-                override fun onServiceConnected(
-                    name: ComponentName?,
-                    binder: IBinder?,
-                ) {
-                    bound = (binder as? PlayerService.LocalBinder)?.service
-                }
-
-                override fun onServiceDisconnected(name: ComponentName?) {
-                    bound = null
-                }
-            }
-        context.bindService(
-            Intent(context, PlayerService::class.java),
-            connection,
-            Context.BIND_AUTO_CREATE,
-        )
-        onDispose { context.unbindService(connection) }
-    }
+    // Read through state: a picker result must see the binding made after recreation.
+    val bound by rememberUpdatedState(service)
 
     var playerState by remember { mutableStateOf(PlayerUiState()) }
     LaunchedEffect(bound) {
@@ -311,6 +290,7 @@ internal fun PlayerScreen(
                             uiState = uiState.copy(menuExpanded = false)
                         },
                         onSeedSamples = ::seedSamples,
+                        onStreambench = onStreambench,
                     ),
             )
         },

@@ -16,6 +16,9 @@ import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -31,6 +34,9 @@ import com.kanarek.R
 import com.kanarek.data.NewsItem
 import com.kanarek.data.Station
 import com.kanarek.data.StationKind
+import com.kanarek.player.PlayerUiState
+import com.kanarek.ui.NowPlayingCard
+import com.kanarek.ui.theme.KanarekTheme
 import com.kanarek.widget.KanarekWidgetProvider
 import com.kanarek.widget.NewsRemoteViewsService
 import com.kanarek.widget.NewsWidgetConfig
@@ -79,16 +85,50 @@ class ScreenshotTest {
                 // Navigate like a user: under Robolectric a cold-start EXTRA_PAGE doesn't move the
                 // pager (it does on a device; the emulator job checks that).
                 // The bottom-bar tab; the closed drawer holds an off-screen twin.
-                val title = if (index == HomeActivity.PAGE_PLAYER) R.string.player_title else R.string.tools_title
+                val title = if (index == HomeActivity.PAGE_PLAYER) R.string.player_title else R.string.files_title
                 val tabs = compose.onAllNodes(hasText(app.getString(title)) and hasClickAction())
                 val onScreen = tabs.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.left >= 0f }
                 tabs[onScreen].performClick()
                 idle()
                 tabs[onScreen].assertIsSelected()
             }
+            // Files shows its empty state only once the history has loaded off the main thread.
+            if (index == HomeActivity.PAGE_FILES) {
+                compose.waitUntil(5_000) {
+                    idle()
+                    compose.onAllNodes(hasText(app.getString(R.string.files_open))).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
             captureScreenRoboImage("$OUT/$name.png")
         }
     }
+
+    private fun nowPlayingBar(name: String, playing: Boolean) {
+        val station = Station("1", "Radio ZET", "https://example.com/zet", kind = StationKind.RADIO)
+        // Same JNI warm-up as page(): the station logo starts Coil.
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.IntBuffer.allocate(1))
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().use { activity ->
+            activity.get().setContent {
+                KanarekTheme(dynamicColor = false) {
+                    Surface {
+                        NowPlayingCard(
+                            PlayerUiState(listOf(station), currentIndex = 0, isPlaying = playing, hasPlayed = true),
+                            onOpenPlayer = {},
+                            onTogglePlayback = {},
+                        )
+                    }
+                }
+            }
+            idle()
+            captureScreenRoboImage("$OUT/$name.png")
+        }
+    }
+
+    @Test fun nowPlayingLight() = nowPlayingBar("now_playing_light", playing = true)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun nowPlayingPausedDark() = nowPlayingBar("now_playing_paused_dark", playing = false)
 
     private fun idle() {
         repeat(3) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1)) }
@@ -99,7 +139,7 @@ class ScreenshotTest {
 
     @Test fun playerLight() = page(1, "player_light")
 
-    @Test fun toolsLight() = page(HomeActivity.PAGE_TOOLS, "tools_light")
+    @Test fun filesLight() = page(HomeActivity.PAGE_FILES, "files_light")
 
     @Test
     @Config(qualifiers = "+night")
@@ -111,7 +151,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "+night")
-    fun toolsDark() = page(HomeActivity.PAGE_TOOLS, "tools_dark")
+    fun filesDark() = page(HomeActivity.PAGE_FILES, "files_dark")
 
     @Test
     @Config(qualifiers = "w800dp-h1280dp-xhdpi")
@@ -123,7 +163,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "w800dp-h1280dp-xhdpi")
-    fun toolsTablet() = page(HomeActivity.PAGE_TOOLS, "tools_tablet")
+    fun filesTablet() = page(HomeActivity.PAGE_FILES, "files_tablet")
 
     private fun capture(
         views: RemoteViews,

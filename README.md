@@ -18,7 +18,7 @@
 
 </div>
 
-Three surfaces in one native Android app: **News**, **Radio & TV**, **Tools** (details below). An optional Cloudflare Worker accelerates fetching and provides additional network features; it is not required: ordinary RSS/Atom feeds can be parsed directly on the device.
+Three surfaces in one native Android app: **News**, **Radio & TV**, **Files** (details below). An optional Cloudflare Worker accelerates fetching and provides additional network features; it is not required: ordinary RSS/Atom feeds can be parsed directly on the device.
 
 ## Highlights
 
@@ -48,7 +48,7 @@ Three surfaces in one native Android app: **News**, **Radio & TV**, **Tools** (d
 - playlist-provided `User-Agent` and `Referer` support,
 - Google Cast in the `play` flavor; the `foss` flavor is Google-services-free.
 
-### Tools and Benches
+### Files and Benches
 
 - **Codebench:** QR/barcode creation and scanning, including a Quick Settings scan tile and confirmation before external actions.
 - **Files:** native scoped file workspace, type/metadata hints, bounded text/hex preview, SHA-256, save copies and share. PDF rendering, conversion and repair are planned; no embedded Docbench.
@@ -70,10 +70,10 @@ Minimum system: Android 8.0 (API 26).
 ## Quick start
 
 1. Install the preferred APK flavor.
-2. Open Kanarek and choose **News**, **Radio & TV**, or **Tools**.
+2. Open Kanarek and choose **News**, **Radio & TV**, or **Files**.
 3. Add RSS/Atom sources or import an OPML file.
 4. Add stations manually, search the radio directory, or import an M3U/M3U8 playlist.
-5. Open **Tools** to use a Bench, or share a supported file to Kanarek; add the **Scan** Quick Settings tile for QR scanning.
+5. Open **Files** to inspect a file (its scanner icon opens Codebench), or share one to Kanarek; add the **Scan** Quick Settings tile for QR scanning.
 6. Long-press the Android home screen, open **Widgets**, and add a Kanarek news or player widget.
 
 The Backend URL may remain blank: regular feed refreshes stay on-device; feed discovery, station search and logo lookup can use Kanarek's built-in default service. Set your own Worker URL only to route normal feed refreshes through that Worker or use operator-controlled features such as clean-reader extraction and synchronized state.
