@@ -53,6 +53,16 @@ class RecentFilesTest {
         assertEquals(recents.uris().toSet(), grants.held)
     }
 
+    @Test fun sizeAndTypeSurviveAReopenAndARestart() {
+        val recents = recents()
+        recents.add(listOf(uri(1)))
+        recents.describe(uri(1), "a.pdf", 47, "application/pdf")
+        recents.describe(uri(1), null)
+        recents.add(listOf(uri(1)))
+        val restarted = recents().apply { reconcile() }
+        assertEquals(listOf(RecentFile(uri(1), "a.pdf", 7, 47, "application/pdf")), restarted.files.value)
+    }
+
     @Test fun refusedGrantLeavesNoEntry() {
         grants.refused = setOf(uri("no"))
         val recents = recents()

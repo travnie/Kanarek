@@ -212,9 +212,6 @@
     <string name="open_with_too_large">File is larger than 4 MB. Open it with the Bench file picker.</string>
     <string name="open_with_failed_title">File not imported</string>
     <string name="files_title">Files</string>
-    <string name="files_session">Files remain at their providers. Opened files stay under Recent if the provider allows it; shared text lasts for this session only.</string>
-    <string name="files_recent">Recent (%1$d)</string>
-    <string name="files_recent_clear">Clear recent</string>
     <string name="files_open">Open files</string>
     <string name="files_clear">Clear list</string>
     <string name="files_remove">Remove</string>
@@ -242,4 +239,20 @@
     <string name="files_empty_privacy">Files stay where they are. Kanarek only sees the ones you pick.</string>
     <string name="files_empty_share">You can also send a file to Kanarek with Share in another app.</string>
     <string name="files_scan">Scan code</string>
+    <string name="files_today">Today</string>
+    <string name="files_earlier">Earlier</string>
+    <string name="files_filter_all">All</string>
+    <string name="files_filter_documents">Documents</string>
+    <string name="files_filter_media">Media</string>
+    <string name="files_filter_archives">Archives</string>
+    <string name="files_filter_empty">No files of this kind</string>
+    <string name="files_session_only">this session only</string>
+    <string name="files_more">More: %1$s</string>
+    <string name="files_removed">Removed from the list</string>
+    <string name="files_undo">Undo</string>
+    <string name="files_back">Back</string>
+    <string name="files_retry">Try again</string>
+    <string name="files_pick_again">Pick the file again</string>
+    <string name="files_details">Details</string>
+    <string name="files_compute">Compute</string>
 </resources>
