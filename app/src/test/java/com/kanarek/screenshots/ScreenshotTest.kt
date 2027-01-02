@@ -85,7 +85,7 @@ class ScreenshotTest {
                 // Navigate like a user: under Robolectric a cold-start EXTRA_PAGE doesn't move the
                 // pager (it does on a device; the emulator job checks that).
                 // The bottom-bar tab; the closed drawer holds an off-screen twin.
-                val title = if (index == HomeActivity.PAGE_PLAYER) R.string.player_title else R.string.tools_title
+                val title = if (index == HomeActivity.PAGE_PLAYER) R.string.player_title else R.string.files_title
                 val tabs = compose.onAllNodes(hasText(app.getString(title)) and hasClickAction())
                 val onScreen = tabs.fetchSemanticsNodes().indexOfFirst { it.boundsInRoot.left >= 0f }
                 tabs[onScreen].performClick()
@@ -132,7 +132,7 @@ class ScreenshotTest {
 
     @Test fun playerLight() = page(1, "player_light")
 
-    @Test fun toolsLight() = page(HomeActivity.PAGE_TOOLS, "tools_light")
+    @Test fun filesLight() = page(HomeActivity.PAGE_FILES, "files_light")
 
     @Test
     @Config(qualifiers = "+night")
@@ -144,7 +144,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "+night")
-    fun toolsDark() = page(HomeActivity.PAGE_TOOLS, "tools_dark")
+    fun filesDark() = page(HomeActivity.PAGE_FILES, "files_dark")
 
     @Test
     @Config(qualifiers = "w800dp-h1280dp-xhdpi")
@@ -156,7 +156,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "w800dp-h1280dp-xhdpi")
-    fun toolsTablet() = page(HomeActivity.PAGE_TOOLS, "tools_tablet")
+    fun filesTablet() = page(HomeActivity.PAGE_FILES, "files_tablet")
 
     private fun capture(
         views: RemoteViews,

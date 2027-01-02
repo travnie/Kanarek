@@ -285,7 +285,8 @@ internal fun RichStationLogo(
             error = fallback,
             fallback = fallback,
             modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
+            // Track covers fill the square; station logos are often wide and must not be cut.
+            contentScale = if (chain.getOrNull(step) == artworkUrl) ContentScale.Crop else ContentScale.Fit,
         )
     }
 }

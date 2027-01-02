@@ -1,6 +1,6 @@
 # Architecture
 
-Three Android destinations (**News**, **Radio & TV**, **Tools**), one portable Kotlin Multiplatform module, an optional Cloudflare Worker. The Android shell and its services remain the product boundary; tool web apps remain owned by [twojstar/benches](https://github.com/travnie/twojstar/tree/main/benches).
+Three Android destinations (**News**, **Radio & TV**, **Files**), one portable Kotlin Multiplatform module, an optional Cloudflare Worker. The Android shell and its services remain the product boundary; tool web apps remain owned by [twojstar/benches](https://github.com/travnie/twojstar/tree/main/benches).
 
 ## Ownership
 
@@ -12,8 +12,8 @@ Three Android destinations (**News**, **Radio & TV**, **Tools**), one portable K
 | `worker/` | Optional edge | Feed aggregation, discovery, scraping, clean article extraction, radio directory, logo lookup and optional state sync |
 | `travnie/twojstar/benches` | Upstream Bench sources | Codebench, Docbench and Streambench browser UIs and independent Workers; Docbench not embedded |
 
-- `HomeActivity` hosts a three-page Compose pager; `ReaderScreen`/`PlayerScreen` keep normal app state; `ToolsScreen` owns the native Files workspace, isolated Bench WebViews and incoming file choices.
-- Swipe disabled on the Tools page: avoids stealing gestures from embedded tools.
+- `HomeActivity` hosts a three-page Compose pager; `ReaderScreen`/`PlayerScreen` keep normal app state; the shell holds the Files workspace and its running operations, so they outlive the page.
+- Benches open as a full-screen layer over the pager (`BenchHost` in `ToolsScreen.kt`), so their drag gestures never compete with page swiping and Back returns to the page that opened them.
 - An Android Activity is not the playback engine.
 
 ## News and widgets
@@ -29,7 +29,7 @@ Reader state, saved/offline articles, notifications and cache cleanup are Androi
 - Playlist-provided `User-Agent` / `Referer` are used by local playback; the Cast receiver independently fetches remote streams, so those headers do not follow Cast.
 - Cast code belongs only in `play`; `foss` remains GMS-free.
 
-## Tools and file boundaries
+## Benches and file boundaries
 
 - Codebench and Streambench embedded as **pinned generated assets**, staged by `.github/scripts/stage-benches.sh` from a single twojstar revision; script verifies per-Bench hashes. Generated HTML must never be hand-edited here.
 - `OfflineBenches` serves each asset through an isolated HTTPS-like `WebViewAssetLoader` origin and restricts requests. Only the existing allowlisted Streambench API is reachable from its offline mode.
