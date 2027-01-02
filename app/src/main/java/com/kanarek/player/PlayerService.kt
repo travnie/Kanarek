@@ -2,6 +2,7 @@
 
 package com.kanarek.player
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -183,10 +184,27 @@ class PlayerService : MediaSessionService() {
                     setHandleAudioBecomingNoisy(true)
                 }
         activePlayer = player
-        session = MediaSession.Builder(this, player).build()
+        val sessionBuilder = MediaSession.Builder(this, player)
+        // Tapping the media notification brings the app's task back.
+        packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+            sessionBuilder.setSessionActivity(
+                PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE),
+            )
+        }
+        session = sessionBuilder.build()
 
         playerListener =
             object : Player.Listener {
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    // The UI binds locally, so no controller registers the session. Unregistered,
+                    // media3 keeps no foreground service and Android ends background playback.
+                    // Added on first play, not in onCreate: browsing stations shows no notification.
+                    if (playWhenReady) addSession(session)
+                }
+
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (isPlaying) onPlaybackRecovering()
                     pushState()
