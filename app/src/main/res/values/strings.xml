@@ -221,7 +221,9 @@
     <string name="open_with_failed_title">File not imported</string>
     <string name="files_title">Files</string>
     <string name="files_description">Inspect files locally, preview bytes and text, hash, save and share copies.</string>
-    <string name="files_session">Session only. Files remain at their providers; expired access requires reopening. Shared text is not restored after recreation.</string>
+    <string name="files_session">Files remain at their providers. Opened files stay under Recent if the provider allows it; shared text lasts for this session only.</string>
+    <string name="files_recent">Recent (%1$d)</string>
+    <string name="files_recent_clear">Clear recent</string>
     <string name="files_open">Open files</string>
     <string name="files_clear">Clear list</string>
     <string name="files_remove">Remove</string>

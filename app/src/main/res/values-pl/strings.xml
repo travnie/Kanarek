@@ -217,7 +217,9 @@
     <string name="open_with_failed_title">Nie zaimportowano pliku</string>
     <string name="files_title">Pliki</string>
     <string name="files_description">Lokalny podgląd bajtów i tekstu, sumy kontrolne, zapisywanie i udostępnianie kopii.</string>
-    <string name="files_session">Tylko sesja. Pliki pozostają u dostawców; po wygaśnięciu dostępu otwórz je ponownie. Udostępniony tekst nie jest przywracany po odtworzeniu aplikacji.</string>
+    <string name="files_session">Pliki pozostają u dostawców. Otwarte zostają w ostatnich, jeśli dostawca na to pozwala; udostępniony tekst żyje tylko w tej sesji.</string>
+    <string name="files_recent">Ostatnie (%1$d)</string>
+    <string name="files_recent_clear">Wyczyść ostatnie</string>
     <string name="files_open">Otwórz pliki</string>
     <string name="files_clear">Wyczyść listę</string>
     <string name="files_remove">Usuń z listy</string>
