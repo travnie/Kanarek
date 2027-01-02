@@ -34,6 +34,8 @@ internal data class NativeInspection(
 )
 
 internal object NativeFiles {
+    /** [FileMetadata.name] when the provider gave none. */
+    const val UNNAMED = "document"
     private const val LOADING_POLL_MS = 250L
     private const val LOADING_TIMEOUT_NANOS = 8_000_000_000L
 
@@ -59,7 +61,7 @@ internal object NativeFiles {
         require(allowed(uri))
         val listing = runCatching { openable(resolver, uri, null) }.getOrDefault(FileListing(null, null))
         return FileMetadata(
-            listing.name ?: "document",
+            listing.name ?: UNNAMED,
             runCatching { resolver.getType(uri) }.getOrNull()?.take(100), listing.size,
         )
     }

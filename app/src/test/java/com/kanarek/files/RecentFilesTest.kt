@@ -43,6 +43,16 @@ class RecentFilesTest {
         assertEquals(recents.uris().toSet(), grants.held)
     }
 
+    @Test fun fullListForgetsClosedFilesBeforeOpenOnes() {
+        val recents = recents()
+        val open = setOf(uri(0))
+        repeat(RecentFiles.MAX_ENTRIES + 1) { recents.add(listOf(uri(it)), open) }
+        assertEquals(RecentFiles.MAX_ENTRIES, recents.files.value.size)
+        assertEquals(uri(0), recents.uris().last())
+        assertEquals(false, uri(1) in recents.uris())
+        assertEquals(recents.uris().toSet(), grants.held)
+    }
+
     @Test fun refusedGrantLeavesNoEntry() {
         grants.refused = setOf(uri("no"))
         val recents = recents()

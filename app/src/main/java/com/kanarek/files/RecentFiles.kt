@@ -75,9 +75,12 @@ internal class RecentFiles(
         held.filterNot { it.grantKey() in keptKeys }.forEach(grants::release)
     }
 
-    /** Remembers the files whose sender or provider allows a persisted grant. */
+    /**
+     * Remembers the files whose sender or provider allows a persisted grant. When full, files
+     * outside [keep] (the ones open right now) are forgotten first.
+     */
     @Synchronized
-    fun add(uris: List<Uri>) {
+    fun add(uris: List<Uri>, keep: Set<Uri> = emptySet()) {
         // Read first: a failing read must not leave freshly taken grants behind.
         val stored = read()
         val granted = uris.filter(NativeFiles::allowed).distinct().filter(grants::take)
@@ -88,8 +91,10 @@ internal class RecentFiles(
         val names = stored.associate { it.uri to it.name }
         val time = now()
         val merged = granted.map { RecentFile(it, names[it], time) } + old.filterNot { it.uri in granted }
-        if (save(merged.take(MAX_ENTRIES))) {
-            merged.drop(MAX_ENTRIES).forEach { grants.release(it.uri) }
+        val evicted = merged.asReversed().filterNot { it.uri in keep }
+            .take((merged.size - MAX_ENTRIES).coerceAtLeast(0))
+        if (save(merged - evicted.toSet())) {
+            evicted.forEach { grants.release(it.uri) }
         } else {
             granted.filterNot { it in names }.forEach(grants::release)
         }
