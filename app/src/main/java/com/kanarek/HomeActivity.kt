@@ -47,6 +47,7 @@ import com.kanarek.data.AppThemeMode
 import com.kanarek.scanner.ScanTileToken
 import com.kanarek.files.IncomingBenchFile
 import com.kanarek.files.IncomingBenchFiles
+import com.kanarek.files.ShareReplayGuard
 import com.kanarek.data.NewsRepository
 import com.kanarek.data.SettingsStore
 import com.kanarek.ui.PlayerScreen
@@ -73,17 +74,23 @@ class HomeActivity : ComponentActivity() {
     private val inboundFile = mutableStateOf<IncomingBenchFile?>(null)
     private val queuedFiles = ArrayDeque<IncomingBenchFile>()
     private var parsingShares = 0
+    private var shares = ShareReplayGuard(null)
 
-    private fun receiveExternalFile(external: Intent?) {
+    private fun receiveExternalFile(external: Intent?, fromLaunch: Boolean = false) {
         if (external?.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
         // Content providers are untrusted and may be slow. Never query on the UI thread.
         val arrival = IncomingBenchFiles.reserveShareId()
+        if (fromLaunch) shares.launched(arrival)
         parsingShares++
         lifecycleScope.launch {
             try {
                 val parsed = withContext(Dispatchers.IO) {
                     IncomingBenchFiles.fromIntent(external, contentResolver, arrival)
-                } ?: return@launch
+                }
+                if (parsed == null) {
+                    shares.handled(arrival)
+                    return@launch
+                }
                 // Main-thread queue updates only. A stalled provider must not block
                 // unrelated shares; preserve arrival order among ready queued deliveries.
                 if (inboundFile.value == null) {
@@ -112,7 +119,8 @@ class HomeActivity : ComponentActivity() {
         if (ScanTileToken.consume(intent?.getStringExtra(EXTRA_SCAN_TOKEN))) {
             scanRequest.intValue++
         }
-        receiveExternalFile(intent)
+        shares = ShareReplayGuard(savedInstanceState)
+        intent?.takeIf(shares::accepts)?.let { receiveExternalFile(it, fromLaunch = !shares.isLateDelivery(it)) }
         val settings = SettingsStore(applicationContext)
         val repository = NewsRepository()
         setContent {
@@ -129,8 +137,10 @@ class HomeActivity : ComponentActivity() {
                     inboundFile = inboundFile.value,
                     onFileHandled = { id ->
                         if (inboundFile.value?.id == id) {
+                            shares.handled(id)
                             inboundFile.value = if (queuedFiles.isEmpty()) null else queuedFiles.removeFirst()
-                            // Do not replay consumed VIEW/SEND intents after process recreation.
+                            // Drops the consumed intent for configuration changes; ShareReplayGuard
+                            // covers the cases where the system brings the original one back.
                             if (inboundFile.value == null &&
                                 intent?.action in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
                             ) {
@@ -151,6 +161,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(STATE_PAGE, visiblePage)
+        shares.save(outState)
         // Only the current Intent can be replayed; pending deliveries are session-owned.
         outState.putBoolean(STATE_PENDING_SHARES, queuedFiles.isNotEmpty() ||
             parsingShares > 0 || inboundFile.value != null)
@@ -163,6 +174,8 @@ class HomeActivity : ComponentActivity() {
         requestedPage.intValue = intent.getIntExtra(EXTRA_PAGE, requestedPage.intValue).coerceIn(PAGE_READER, PAGE_TOOLS)
         if (intent.hasExtra(EXTRA_PAGE)) visiblePage = requestedPage.intValue
         if (ScanTileToken.consume(intent.getStringExtra(EXTRA_SCAN_TOKEN))) scanRequest.intValue++
+        // Before parsing starts: the IO thread reads the same extras.
+        shares.markLateDelivery(intent)
         receiveExternalFile(intent)
         setIntent(intent)
     }
