@@ -371,10 +371,11 @@ internal fun NativeFilesScreen(workspace: FilesWorkspace, modifier: Modifier, on
                 listing?.size, operations.busy, { workspace.select(file) }, { workspace.remove(file) },
             )
         }
-        if (history.isNotEmpty()) {
+        // Files already in the working list are not repeated; with nothing else, no section.
+        val older = history.filterNot { recent -> sources.any { it.uri == recent.uri } }
+        if (older.isNotEmpty()) {
             recentItems(
-                history.filterNot { recent -> sources.any { it.uri == recent.uri } },
-                recentExpanded, operations.busy,
+                older, recentExpanded, operations.busy,
                 onToggle = { recentChoice = !recentExpanded },
                 onOpen = { operations.receiveFiles(listOf(it)) },
                 onRemove = { uri -> RecentFiles.post(context) { remove(uri) } },
