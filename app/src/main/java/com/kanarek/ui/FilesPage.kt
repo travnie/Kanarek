@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kanarek.R
 import com.kanarek.files.FileEntries
 import com.kanarek.files.FileFilter
+import com.kanarek.files.FileListing
 import com.kanarek.files.FileListings
 import com.kanarek.files.FileType
 import com.kanarek.files.NativeFile
@@ -87,13 +88,19 @@ internal fun FilesPage(
             .filter { it.name == null || it.size == null || (it.mime == null && it.type == FileType.OTHER) }
             .map { it.source }
         FileListings.load(
-            unknown.filterNot { it in workspace.listings },
+            unknown.filterNot { workspace.listings[it]?.complete == true },
             { uri, signal ->
                 NativeFiles.openable(resolver, uri, signal)
                     .copy(mime = runCatching { resolver.getType(uri) }.getOrNull()?.take(100))
             },
         ) { file, listing ->
-            workspace.listings[file] = listing
+            // A later answer that tells less must not erase what an earlier one told.
+            val known = workspace.listings[file]
+            workspace.listings[file] = FileListing(
+                listing.name ?: known?.name,
+                listing.size ?: known?.size,
+                listing.mime ?: known?.mime,
+            )
             val uri = file.uri
             if (uri != null) RecentFiles.post(context) { describe(uri, listing.name, listing.size, listing.mime) }
         }

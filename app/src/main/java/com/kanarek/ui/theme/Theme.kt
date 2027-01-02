@@ -31,6 +31,7 @@ private val LightColors =
         surfaceVariant = LightSurfaceMuted,
         onSurfaceVariant = LightTextMuted,
         outline = LightBorder,
+        outlineVariant = LightBorder,
         // The roles Material would otherwise fill with its own purple.
         surfaceContainerLowest = LightSurface,
         surfaceContainerLow = LightSurface,
@@ -65,6 +66,7 @@ private val DarkColors =
         surfaceVariant = DarkSurfaceMuted,
         onSurfaceVariant = DarkTextMuted,
         outline = DarkBorder,
+        outlineVariant = DarkBorder,
         surfaceContainerLowest = DarkBg,
         surfaceContainerLow = DarkSurface,
         surfaceContainer = DarkSurfaceMuted,
