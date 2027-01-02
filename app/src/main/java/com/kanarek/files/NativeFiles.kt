@@ -2,6 +2,7 @@ package com.kanarek.files
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -51,22 +52,33 @@ internal object NativeFiles {
         source.inlineText?.let { return FileMetadata("shared-text.txt", "text/plain", it.encodeToByteArray().size.toLong()) }
         val uri = requireNotNull(source.uri)
         require(allowed(uri))
+        val listing = runCatching { openable(resolver, uri, null) }.getOrDefault(FileListing(null, null))
+        return FileMetadata(
+            listing.name ?: "document",
+            runCatching { resolver.getType(uri) }.getOrNull()?.take(100), listing.size,
+        )
+    }
+
+    /** Provider-reported name and size, null where it does not say. Throws when it does not answer. */
+    fun openable(resolver: ContentResolver, uri: Uri, signal: CancellationSignal?): FileListing {
+        require(allowed(uri))
         var name: String? = null
         var size: Long? = null
-        runCatching { resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
-            ?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val n = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    val s = cursor.getColumnIndex(OpenableColumns.SIZE)
-                    if (n >= 0 && !cursor.isNull(n)) name = cursor.getString(n)
-                    if (s >= 0 && !cursor.isNull(s)) size = cursor.getLong(s).takeIf { it >= 0 }
-                }
+        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        val answer = resolver.query(uri, columns, null, null, null, signal)
+            ?: throw IOException("No answer from provider")
+        answer.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val n = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val s = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (n >= 0 && !cursor.isNull(n)) name = cursor.getString(n)
+                if (s >= 0 && !cursor.isNull(s)) size = cursor.getLong(s).takeIf { it >= 0 }
             }
         }
-        return FileMetadata(
-            (name ?: "document").substringAfterLast('/').substringAfterLast('\\')
-                .filterNot { it.isISOControl() }.take(150).ifBlank { "document" },
-            runCatching { resolver.getType(uri) }.getOrNull()?.take(100), size,
+        return FileListing(
+            name?.substringAfterLast('/')?.substringAfterLast('\\')
+                ?.filterNot { it.isISOControl() }?.take(150)?.ifBlank { null },
+            size,
         )
     }
 
