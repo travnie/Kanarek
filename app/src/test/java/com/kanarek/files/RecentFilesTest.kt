@@ -107,6 +107,14 @@ class RecentFilesTest {
         assertTrue(grants.held.isEmpty())
     }
 
+    @Test fun clearKeepsTheFilesThatAreOpen() {
+        val recents = recents()
+        recents.add(listOf(uri(1), uri(2)))
+        recents.clear(setOf(uri(1), uri("never-remembered")))
+        assertEquals(listOf(uri(1)), recents.uris())
+        assertEquals(setOf(uri(1)), grants.held)
+    }
+
     @Test fun namesStayOutOfBackedUpStorage() {
         val context = RuntimeEnvironment.getApplication()
         assertEquals(context.noBackupFilesDir, RecentFiles.storage(context).parentFile)

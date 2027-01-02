@@ -406,7 +406,10 @@ internal fun NativeFilesScreen(
                 onToggle = { recentChoice = !recentExpanded },
                 onOpen = { operations.receiveFiles(listOf(it)) },
                 onRemove = { uri -> RecentFiles.post(context) { remove(uri) } },
-                onClear = { RecentFiles.post(context) { clear() } },
+                onClear = {
+                    val open = sources.mapNotNull { it.uri }.toSet()
+                    RecentFiles.post(context) { clear(open) }
+                },
             )
         }
         operations.message?.let { item { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
