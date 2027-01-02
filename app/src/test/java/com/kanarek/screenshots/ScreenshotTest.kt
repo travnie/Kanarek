@@ -98,6 +98,8 @@ class ScreenshotTest {
 
     private fun nowPlayingBar(name: String, playing: Boolean) {
         val station = Station("1", "Radio ZET", "https://example.com/zet", kind = StationKind.RADIO)
+        // Same JNI warm-up as page(): the station logo starts Coil.
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.IntBuffer.allocate(1))
         Robolectric.buildActivity(ComponentActivity::class.java).setup().use { activity ->
             activity.get().setContent {
                 KanarekTheme(dynamicColor = false) {

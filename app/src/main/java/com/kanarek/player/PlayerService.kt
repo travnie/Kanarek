@@ -196,7 +196,10 @@ class PlayerService : MediaSessionService() {
                     playWhenReady: Boolean,
                     reason: Int,
                 ) {
-                    if (playWhenReady) onPlaybackRequested()
+                    // The UI binds locally, so no controller registers the session. Unregistered,
+                    // media3 keeps no foreground service and Android ends background playback.
+                    // Added on first play, not in onCreate: browsing stations shows no notification.
+                    if (playWhenReady) addSession(session)
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -454,7 +457,7 @@ class PlayerService : MediaSessionService() {
             activePlayer.clearMediaItems()
             streamHeaders.clear()
             _videoSize.value = VideoSize()
-            _uiState.value = PlayerUiState()
+            _uiState.value = PlayerUiState(hasPlayed = _uiState.value.hasPlayed)
             pushWidget()
             return
         }
@@ -473,6 +476,7 @@ class PlayerService : MediaSessionService() {
                 stations = stations,
                 currentIndex = startIndex,
                 isPlaying = autoplay,
+                hasPlayed = _uiState.value.hasPlayed,
             )
         pushWidget()
     }
@@ -521,7 +525,7 @@ class PlayerService : MediaSessionService() {
             }
         }
         // A receiver that is already playing fires no playWhenReady change.
-        if (target.playWhenReady) onPlaybackRequested()
+        if (target.playWhenReady) addSession(session)
         pushState()
     }
 
@@ -626,20 +630,13 @@ class PlayerService : MediaSessionService() {
         }
     }
 
-    private fun onPlaybackRequested() {
-        // The UI binds locally, so no controller registers the session. Unregistered, media3
-        // keeps no foreground service and Android ends background playback. Added on first
-        // play, not in onCreate: browsing stations shows no notification.
-        addSession(session)
-        _uiState.value = _uiState.value.copy(hasPlayed = true)
-    }
-
     private fun pushState() {
         _uiState.value =
             _uiState.value.copy(
                 currentIndex = activePlayer.currentMediaItemIndex,
                 isPlaying = activePlayer.isPlaying,
                 isBuffering = activePlayer.playbackState == Player.STATE_BUFFERING,
+                hasPlayed = _uiState.value.hasPlayed || activePlayer.isPlaying,
             )
         pushWidget()
     }
