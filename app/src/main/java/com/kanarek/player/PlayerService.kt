@@ -28,6 +28,7 @@ import com.kanarek.R
 import com.kanarek.cast.CastGlue
 import com.kanarek.data.SettingsStore
 import com.kanarek.data.Station
+import com.kanarek.data.StationKind
 import com.kanarek.data.stationIndexForHandoff
 import com.kanarek.data.readBytesCapped
 import com.kanarek.widget.PlayerWidgetProvider
@@ -300,13 +301,22 @@ class PlayerService : MediaSessionService() {
         if (intent.action == SERVICE_INTERFACE) super.onBind(intent) else binder
 
     override fun onUnbind(intent: Intent): Boolean {
-        if (intent.action != SERVICE_INTERFACE && this::player.isInitialized) {
-            videoSurfaceGeneration++
-            currentVideoSurface = null
-            player.clearVideoSurface()
-        }
-        return super.onUnbind(intent)
+        if (intent.action == SERVICE_INTERFACE || !this::player.isInitialized) return super.onUnbind(intent)
+        // Video cannot outlive its screen: leaving ends it, as before. Radio and casting play on.
+        if (activePlayer === player && isPlayingVideo()) close()
+        videoSurfaceGeneration++
+        currentVideoSurface = null
+        player.clearVideoSurface()
+        // True, so this runs again when the UI rebinds to the surviving service and leaves once more.
+        return true
     }
+
+    private fun isPlayingVideo(): Boolean =
+        when (_uiState.value.currentStation?.kind) {
+            StationKind.TV -> true
+            StationKind.UNKNOWN -> player.currentTracks.containsType(C.TRACK_TYPE_VIDEO)
+            StationKind.RADIO, null -> false
+        }
 
     override fun onStartCommand(
         intent: Intent?,
