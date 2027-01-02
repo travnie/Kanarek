@@ -251,4 +251,39 @@
     <string name="files_pick_again">Wskaż ponownie</string>
     <string name="files_details">Szczegóły</string>
     <string name="files_compute">Oblicz</string>
+    <string name="files_import_stations_pending">Importuj do Radio i TV</string>
+    <string name="files_import_feeds_pending">Dodaj do Wiadomości</string>
+    <string name="files_added_nothing">Wszystko już jest na liście</string>
+    <string name="files_import_show">Pokaż</string>
+    <string name="files_import_failed">Nie udało się zapisać. Nic nie dodano.</string>
+    <plurals name="files_import_stations">
+        <item quantity="one">Importuj %d stację do Radio i TV</item>
+        <item quantity="few">Importuj %d stacje do Radio i TV</item>
+        <item quantity="many">Importuj %d stacji do Radio i TV</item>
+        <item quantity="other">Importuj %d stacji do Radio i TV</item>
+    </plurals>
+    <plurals name="files_import_feeds">
+        <item quantity="one">Dodaj %d kanał do Wiadomości</item>
+        <item quantity="few">Dodaj %d kanały do Wiadomości</item>
+        <item quantity="many">Dodaj %d kanałów do Wiadomości</item>
+        <item quantity="other">Dodaj %d kanału do Wiadomości</item>
+    </plurals>
+    <plurals name="files_added_stations">
+        <item quantity="one">Dodano %d stację</item>
+        <item quantity="few">Dodano %d stacje</item>
+        <item quantity="many">Dodano %d stacji</item>
+        <item quantity="other">Dodano %d stacji</item>
+    </plurals>
+    <plurals name="files_added_feeds">
+        <item quantity="one">Dodano %d kanał</item>
+        <item quantity="few">Dodano %d kanały</item>
+        <item quantity="many">Dodano %d kanałów</item>
+        <item quantity="other">Dodano %d kanału</item>
+    </plurals>
+    <plurals name="files_already_there">
+        <item quantity="one">%d już jest na liście</item>
+        <item quantity="few">%d już są na liście</item>
+        <item quantity="many">%d już jest na liście</item>
+        <item quantity="other">%d już jest na liście</item>
+    </plurals>
 </resources>

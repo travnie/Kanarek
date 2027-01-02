@@ -17,9 +17,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.kanarek.R
+import com.kanarek.data.Station
 import com.kanarek.files.FileEntries
 import com.kanarek.files.FileEntry
+import com.kanarek.files.FileHandoff
+import com.kanarek.files.FileImports
 import com.kanarek.files.FileListing
+import com.kanarek.files.Imported
 import com.kanarek.files.IncomingBenchFile
 import com.kanarek.files.IncomingBenchFiles
 import com.kanarek.files.MAX_WORKSPACE_FILES
@@ -219,10 +223,14 @@ internal class FileOperations(
         private set
     private var hashJob by mutableStateOf<Job?>(null)
     private var copyJob by mutableStateOf<Job?>(null)
+    private var importJob by mutableStateOf<Job?>(null)
+    /** The outcome of an import, until it has been shown. */
+    var imported by mutableStateOf<Imported?>(null)
+        private set
     private var inspectedSource by mutableStateOf<NativeFile?>(null)
     private var inspectedRevision by mutableStateOf(-1)
     val running get() = hashJob != null || copyJob != null
-    val busy get() = running || workspace.hasPendingExport
+    val busy get() = running || workspace.hasPendingExport || importJob != null
 
     fun matches(source: NativeFile?, revision: Int) = inspectedSource == source && inspectedRevision == revision
 
@@ -287,6 +295,26 @@ internal class FileOperations(
     fun cancel() {
         hashJob?.cancel()
         copyJob?.cancel()
+    }
+
+    fun import(offer: FileHandoff, stationsChanged: (List<Station>) -> Unit, feedsAdded: (List<String>) -> Unit) {
+        if (importJob != null) return
+        clearTransientMessage()
+        importJob = scope.launch {
+            try {
+                imported = FileImports.add(context, offer, stationsChanged, feedsAdded)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                message = R.string.files_import_failed
+            } finally {
+                importJob = null
+            }
+        }
+    }
+
+    fun importShown() {
+        imported = null
     }
 
     fun computeHash(source: NativeFile) {

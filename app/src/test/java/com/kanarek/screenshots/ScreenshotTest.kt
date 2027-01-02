@@ -49,6 +49,7 @@ import com.kanarek.data.StationKind
 import com.kanarek.files.FileEntries
 import com.kanarek.files.FileEntry
 import com.kanarek.files.FileFilter
+import com.kanarek.files.FileHandoff
 import com.kanarek.files.FileListing
 import com.kanarek.files.FileMetadata
 import com.kanarek.files.FilePreviews
@@ -56,6 +57,7 @@ import com.kanarek.files.NativeFile
 import com.kanarek.files.NativeInspection
 import com.kanarek.files.RecentFile
 import com.kanarek.player.PlayerUiState
+import com.kanarek.ui.FileOffer
 import com.kanarek.ui.FileScreen
 import com.kanarek.ui.FileScreenActions
 import com.kanarek.ui.FileScreenState
@@ -198,17 +200,37 @@ class ScreenshotTest {
     @Config(qualifiers = "+pl-night")
     fun filesPageDark() = listPage("files_page_dark_pl", removed = false)
 
-    private fun file(name: String, open: Boolean = false, failed: Boolean = false) = draw(name) {
+    private fun file(
+        name: String,
+        open: Boolean = false,
+        failed: Boolean = false,
+        row: Int = 0,
+        offer: FileOffer? = null,
+    ) = draw(name) {
         val info = NativeInspection(
             FileMetadata("Rozkład jazdy zima.pdf", "application/pdf", 1_200_000),
             FilePreviews.inspect(byteArrayOf(0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0), false),
         )
         FileScreen(
-            FileScreenState(sample.first(), info.takeUnless { failed }, failed = failed),
+            FileScreenState(sample[row], info.takeUnless { failed }, failed = failed, offer = offer),
             FileScreenActions(),
             detailsInitiallyOpen = open,
         )
     }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun fileScreenPlaylist() = file(
+        "file_screen_playlist", row = 1,
+        offer = FileOffer(
+            feeds = false,
+            FileHandoff.Stations(List(12) { Station(id = "$it", name = "$it", streamUrl = "https://example.invalid/$it") }),
+        ),
+    )
+
+    @Test
+    @Config(qualifiers = "+pl-night")
+    fun fileScreenFeedsPending() = file("file_screen_opml_pending", row = 1, offer = FileOffer(feeds = true, null))
 
     @Test fun filesListLight() = list("files_list_light")
 

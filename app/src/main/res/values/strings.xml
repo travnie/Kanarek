@@ -255,4 +255,29 @@
     <string name="files_pick_again">Pick the file again</string>
     <string name="files_details">Details</string>
     <string name="files_compute">Compute</string>
+    <string name="files_import_stations_pending">Import to Radio &amp; TV</string>
+    <string name="files_import_feeds_pending">Add to News</string>
+    <string name="files_added_nothing">Already on the list, nothing added</string>
+    <string name="files_import_show">Show</string>
+    <string name="files_import_failed">Could not save. Nothing was added.</string>
+    <plurals name="files_import_stations">
+        <item quantity="one">Import %d station to Radio &amp; TV</item>
+        <item quantity="other">Import %d stations to Radio &amp; TV</item>
+    </plurals>
+    <plurals name="files_import_feeds">
+        <item quantity="one">Add %d channel to News</item>
+        <item quantity="other">Add %d channels to News</item>
+    </plurals>
+    <plurals name="files_added_stations">
+        <item quantity="one">Added %d station</item>
+        <item quantity="other">Added %d stations</item>
+    </plurals>
+    <plurals name="files_added_feeds">
+        <item quantity="one">Added %d channel</item>
+        <item quantity="other">Added %d channels</item>
+    </plurals>
+    <plurals name="files_already_there">
+        <item quantity="one">%d was already there</item>
+        <item quantity="other">%d were already there</item>
+    </plurals>
 </resources>

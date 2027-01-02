@@ -15,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +67,8 @@ internal fun ReaderScreen(
     repository: NewsRepository,
     isActive: Boolean,
     onMenu: () -> Unit,
+    // Held above the pager, so an import from Files can add to an unsaved edit.
+    feedDraft: MutableState<String?>,
 ) {
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -90,7 +93,8 @@ internal fun ReaderScreen(
         )
     val savedBackend by settings.backendUrl.collectAsStateWithLifecycle(initialValue = "")
 
-    var feedText by rememberSaveable { mutableStateOf<String?>(null) }
+    // Null unless edited: every save clears it, so the field follows what is stored.
+    var feedText by feedDraft
     var backendText by rememberSaveable { mutableStateOf<String?>(null) }
     val effectiveText = feedText ?: savedFeeds.joinToString(",\n")
     val effectiveBackend = backendText ?: savedBackend
@@ -256,11 +260,11 @@ internal fun ReaderScreen(
     }
 
     fun addFeedUrl(url: String) {
-        val merged = (parseFeedField() + url).distinct()
-        feedText = merged.joinToString(",\n")
+        val edited = feedText?.let { parseFeedField() }
         selectedFeedUrl = null
         scope.launch {
-            settings.setFeeds(merged.joinToString(","))
+            val merged = settings.addFeeds(listOf(url), edited).all
+            feedText = null
             KanarekWidgetProvider.refreshAll(context)
             loadPreview(merged, savedBackend)
         }
@@ -278,11 +282,11 @@ internal fun ReaderScreen(
                                 ?.use { it.readTextCapped(MAX_OPML_BYTES) }
                         }.getOrNull()
                     } ?: return@launch
-                val merged = (parseFeedField() + Opml.parse(text)).distinct()
-                if (merged.isEmpty()) return@launch
-                feedText = merged.joinToString(",\n")
+                val imported = Opml.parse(text)
+                if (imported.isEmpty()) return@launch
                 selectedFeedUrl = null
-                settings.setFeeds(merged.joinToString(","))
+                val merged = settings.addFeeds(imported, feedText?.let { parseFeedField() }).all
+                feedText = null
                 KanarekWidgetProvider.refreshAll(context)
                 loadPreview(merged, savedBackend)
             }
@@ -462,6 +466,7 @@ internal fun ReaderScreen(
                             scope.launch {
                                 selectedFeedUrl = null
                                 settings.setFeeds(feeds.joinToString(","))
+                                feedText = null
                                 settings.setBackendUrl(backend)
                                 KanarekWidgetProvider.refreshAll(context)
                                 loadPreview(
