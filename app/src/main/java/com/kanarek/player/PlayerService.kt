@@ -413,6 +413,10 @@ class PlayerService : MediaSessionService() {
         scope.launch {
             // A cold service is still restoring its playlist; a second load would race it.
             restoreJob?.join()
+            // Still empty with stations saved: restored from a backup since, or an empty cast queue.
+            if (activePlayer.mediaItemCount == 0) {
+                setPlaylistInternal(settings.stationsNow(), settings.lastStationIdNow(), autoplay = false)
+            }
             if (activePlayer.mediaItemCount > 0) skipLoaded(forward)
         }
     }

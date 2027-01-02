@@ -209,6 +209,14 @@ class PlayerWidgetProvider : AppWidgetProvider() {
                 } else {
                     widgetActionIntent(context, appWidgetId, name)
                 }
+            if (state.station == null) {
+                val open = context.getString(R.string.player_widget_open_to_add)
+                setContentDescription(R.id.player_play_pause, open)
+                if (sizeClass != WidgetSizeClass.COMPACT) {
+                    setContentDescription(R.id.player_next, open)
+                    setContentDescription(R.id.player_prev, open)
+                }
+            }
             setOnClickPendingIntent(R.id.player_play_pause, action(ACTION_TOGGLE))
             if (sizeClass != WidgetSizeClass.COMPACT) {
                 setOnClickPendingIntent(R.id.player_next, action(ACTION_NEXT))
