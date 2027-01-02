@@ -2,6 +2,7 @@ package com.kanarek.files
 
 import android.content.Intent
 import android.os.Bundle
+import java.util.UUID
 
 /**
  * Keeps a handled share from coming back. The system hands the original launch intent to a
@@ -23,10 +24,11 @@ internal class ShareReplayGuard(savedState: Bundle?) {
         return !launchConsumed
     }
 
-    fun isLateDelivery(intent: Intent): Boolean = intent.getBooleanExtra(EXTRA_LATE_DELIVERY, false)
+    // Per-process value: a sender cannot forge it, and it never outlives the process.
+    fun isLateDelivery(intent: Intent): Boolean = intent.getStringExtra(EXTRA_LATE_DELIVERY) == processMarker
 
     fun markLateDelivery(intent: Intent) {
-        intent.putExtra(EXTRA_LATE_DELIVERY, true)
+        intent.putExtra(EXTRA_LATE_DELIVERY, processMarker)
     }
 
     fun launched(id: Long) {
@@ -45,5 +47,6 @@ internal class ShareReplayGuard(savedState: Bundle?) {
     private companion object {
         const val STATE_LAUNCH_CONSUMED = "kanarek.launchShareConsumed"
         const val EXTRA_LATE_DELIVERY = "com.kanarek.extra.LATE_DELIVERY"
+        val processMarker = UUID.randomUUID().toString()
     }
 }

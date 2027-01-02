@@ -74,7 +74,7 @@ class HomeActivity : ComponentActivity() {
     private val inboundFile = mutableStateOf<IncomingBenchFile?>(null)
     private val queuedFiles = ArrayDeque<IncomingBenchFile>()
     private var parsingShares = 0
-    private lateinit var shares: ShareReplayGuard
+    private var shares = ShareReplayGuard(null)
 
     private fun receiveExternalFile(external: Intent?, fromLaunch: Boolean = false) {
         if (external?.action !in setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
@@ -174,8 +174,9 @@ class HomeActivity : ComponentActivity() {
         requestedPage.intValue = intent.getIntExtra(EXTRA_PAGE, requestedPage.intValue).coerceIn(PAGE_READER, PAGE_TOOLS)
         if (intent.hasExtra(EXTRA_PAGE)) visiblePage = requestedPage.intValue
         if (ScanTileToken.consume(intent.getStringExtra(EXTRA_SCAN_TOKEN))) scanRequest.intValue++
-        receiveExternalFile(intent)
+        // Before parsing starts: the IO thread reads the same extras.
         shares.markLateDelivery(intent)
+        receiveExternalFile(intent)
         setIntent(intent)
     }
 

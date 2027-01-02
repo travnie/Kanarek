@@ -42,6 +42,13 @@ class ShareReplayGuardTest {
         assertTrue(guard.restored().accepts(later))
     }
 
+    @Test fun senderCannotForgeLateDelivery() {
+        val guard = launched()
+        guard.handled(1)
+        val forged = share().putExtra("com.kanarek.extra.LATE_DELIVERY", true)
+        assertFalse(guard.restored().accepts(forged))
+    }
+
     @Test fun relaunchFromRecentsWithoutStateDoesNotReplay() {
         val guard = ShareReplayGuard(null)
         val fromRecents = share().addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
