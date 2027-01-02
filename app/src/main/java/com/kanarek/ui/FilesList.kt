@@ -216,8 +216,7 @@ private fun FileBadge(entry: FileEntry) {
         FileType.TEXT, FileType.OPML -> colors.primaryContainer to colors.onPrimaryContainer
         FileType.PLAYLIST, FileType.IMAGE, FileType.AUDIO, FileType.VIDEO ->
             colors.tertiaryContainer to colors.onTertiaryContainer
-        FileType.ARCHIVE -> colors.secondaryContainer to colors.onSecondaryContainer
-        FileType.OTHER -> colors.surfaceContainerHighest to colors.onSurfaceVariant
+        FileType.ARCHIVE, FileType.OTHER -> colors.surfaceContainerHighest to colors.onSurfaceVariant
     }
     // Decoration: the name already says what the file is.
     Surface(

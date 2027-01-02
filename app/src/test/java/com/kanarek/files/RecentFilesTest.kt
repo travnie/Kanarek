@@ -96,7 +96,7 @@ class RecentFilesTest {
         val recents = recents().apply { reconcile() }
         assertEquals(listOf(work), recents.uris())
         assertEquals(setOf(work), grants.held)
-        recents.clear()
+        recents.remove(work)
         assertTrue(grants.held.isEmpty())
     }
 
@@ -117,22 +117,15 @@ class RecentFilesTest {
         assertTrue(grants.held.isEmpty())
     }
 
-    @Test fun removeAndClearReleaseGrants() {
+    @Test fun removeReleasesGrants() {
         val recents = recents()
         recents.add(listOf(uri(1), uri(2), uri(3)))
         recents.remove(uri(2))
         assertEquals(setOf(uri(1), uri(3)), grants.held)
-        recents.clear()
+        recents.remove(uri(1))
+        recents.remove(uri(3))
         assertTrue(recents.uris().isEmpty())
         assertTrue(grants.held.isEmpty())
-    }
-
-    @Test fun clearKeepsTheFilesThatAreOpen() {
-        val recents = recents()
-        recents.add(listOf(uri(1), uri(2)))
-        recents.clear(setOf(uri(1), uri("never-remembered")))
-        assertEquals(listOf(uri(1)), recents.uris())
-        assertEquals(setOf(uri(1)), grants.held)
     }
 
     @Test fun namesStayOutOfBackedUpStorage() {

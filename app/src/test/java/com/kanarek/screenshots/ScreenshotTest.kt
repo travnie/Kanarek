@@ -178,7 +178,8 @@ class ScreenshotTest {
         }
         FilesListScaffold(canOpen = true, snackbar, onMenu = {}, onCodebench = {}, onOpen = {}) { padding ->
             FilesList(
-                FileEntries.group(sample, FileFilter.ALL, now, ZoneOffset.UTC), FileFilter.ALL, {},
+                FileEntries.group(if (removed) sample.drop(1) else sample, FileFilter.ALL, now, ZoneOffset.UTC),
+                FileFilter.ALL, {},
                 busy = false, onOpen = {}, onRemove = {}, onClear = {},
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
@@ -192,6 +193,10 @@ class ScreenshotTest {
     @Test
     @Config(qualifiers = "+pl")
     fun filesPageRemoved() = listPage("files_page_removed_pl", removed = true)
+
+    @Test
+    @Config(qualifiers = "+pl-night")
+    fun filesPageDark() = listPage("files_page_dark_pl", removed = false)
 
     private fun file(name: String, open: Boolean = false, failed: Boolean = false) = draw(name) {
         val info = NativeInspection(
@@ -219,11 +224,17 @@ class ScreenshotTest {
     @Config(qualifiers = "+pl")
     fun filesListPolish() = list("files_list_pl")
 
-    @Test fun fileScreen() = file("file_screen")
+    @Test
+    @Config(qualifiers = "+pl")
+    fun fileScreen() = file("file_screen")
 
-    @Test fun fileScreenDetails() = file("file_screen_details", open = true)
+    @Test
+    @Config(qualifiers = "+pl")
+    fun fileScreenDetails() = file("file_screen_details", open = true)
 
-    @Test fun fileScreenUnreadable() = file("file_screen_unreadable", failed = true)
+    @Test
+    @Config(qualifiers = "+pl")
+    fun fileScreenUnreadable() = file("file_screen_unreadable", failed = true)
 
     private fun nowPlayingBar(name: String, playing: Boolean) {
         val station = Station("1", "Radio ZET", "https://example.com/zet", kind = StationKind.RADIO)

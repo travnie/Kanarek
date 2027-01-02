@@ -108,6 +108,8 @@ internal fun FilesPage(
 
     // Only while there is something to close: as a neighbour page this must not swallow Back.
     BackHandler(enabled = isActive && source != null) { workspace.close() }
+    // On the list Back stops a copy rather than leaving the app under it.
+    BackHandler(enabled = isActive && source == null && operations.running) { operations.cancel() }
 
     val snackbar = remember { SnackbarHostState() }
     val removed = stringResource(R.string.files_removed)
@@ -224,6 +226,7 @@ private fun OpenFile(
             workspace.drop(gone)
             RecentFiles.post(context) { remove(gone) }
             replaced = null
+            replacedBy = null
         }
     }
 

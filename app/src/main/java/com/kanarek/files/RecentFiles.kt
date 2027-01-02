@@ -123,17 +123,6 @@ internal class RecentFiles(
         if (save(read().filterNot { it.uri == uri })) grants.release(uri)
     }
 
-    /** [keep]: files open right now, which would become unreadable without their grant. */
-    @Synchronized
-    fun clear(keep: Set<Uri> = emptySet()) {
-        val (kept, dropped) = read().partition { it.uri in keep }
-        if (!save(kept)) return
-        // The stored URI keeps the profile id that releasing needs; held() covers strays.
-        dropped.forEach { grants.release(it.uri) }
-        val keptKeys = kept.map { it.uri.grantKey() }.toSet()
-        grants.held().filterNot { it.grantKey() in keptKeys }.forEach(grants::release)
-    }
-
     // A missing or damaged file is an empty list; reconcile() then releases what it named. Any
     // other read error aborts the call, so one bad read cannot wipe the history.
     private fun read(): List<RecentFile> {
