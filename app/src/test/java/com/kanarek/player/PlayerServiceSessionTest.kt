@@ -23,8 +23,11 @@ class PlayerServiceSessionTest {
         assertTrue("browsing must not register the session", service.sessions.isEmpty())
 
         val session = ReflectionHelpers.getField<MediaSession>(service, "session")
-        session.player.playWhenReady = true
-        shadowOf(Looper.getMainLooper()).idle()
+        // Twice: pause and resume must register it once.
+        listOf(true, false, true).forEach { play ->
+            session.player.playWhenReady = play
+            shadowOf(Looper.getMainLooper()).idle()
+        }
 
         assertEquals(listOf(session), service.sessions)
         controller.destroy()

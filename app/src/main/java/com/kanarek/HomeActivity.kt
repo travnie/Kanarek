@@ -48,6 +48,7 @@ import com.kanarek.scanner.ScanTileToken
 import com.kanarek.files.IncomingBenchFile
 import com.kanarek.files.IncomingBenchFiles
 import com.kanarek.files.ShareReplayGuard
+import com.kanarek.player.PlayerService
 import com.kanarek.data.NewsRepository
 import com.kanarek.data.SettingsStore
 import com.kanarek.ui.PlayerScreen
@@ -153,7 +154,11 @@ class HomeActivity : ComponentActivity() {
                     onScanRequestConsumed = { id ->
                         if (id > consumedScanRequest.intValue) consumedScanRequest.intValue = id
                     },
-                    onCloseApp = { finishAffinity() },
+                    // Playback outlives the screens; "Close app" is the one exit that ends it.
+                    onCloseApp = {
+                        stopService(Intent(this, PlayerService::class.java))
+                        finishAffinity()
+                    },
                 )
             }
         }

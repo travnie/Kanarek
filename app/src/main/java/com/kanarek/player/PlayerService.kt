@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.kanarek.HomeActivity
 import com.kanarek.R
 import com.kanarek.cast.CastGlue
 import com.kanarek.data.SettingsStore
@@ -184,14 +185,7 @@ class PlayerService : MediaSessionService() {
                     setHandleAudioBecomingNoisy(true)
                 }
         activePlayer = player
-        val sessionBuilder = MediaSession.Builder(this, player)
-        // Tapping the media notification brings the app's task back.
-        packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
-            sessionBuilder.setSessionActivity(
-                PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE),
-            )
-        }
-        session = sessionBuilder.build()
+        session = MediaSession.Builder(this, player).setSessionActivity(openPlayerIntent()).build()
 
         playerListener =
             object : Player.Listener {
@@ -286,6 +280,16 @@ class PlayerService : MediaSessionService() {
             }
         }
     }
+
+    /** Target of a tap on the media notification. */
+    private fun openPlayerIntent(): PendingIntent =
+        PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, HomeActivity::class.java)
+                .putExtra(HomeActivity.EXTRA_PAGE, HomeActivity.PAGE_PLAYER),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
 
@@ -496,6 +500,8 @@ class PlayerService : MediaSessionService() {
                 target.playWhenReady = wasPlaying
             }
         }
+        // A receiver that is already playing fires no playWhenReady change.
+        if (target.playWhenReady) addSession(session)
         pushState()
     }
 
