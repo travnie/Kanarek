@@ -2,6 +2,7 @@
 
 package com.kanarek.player
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -22,10 +23,12 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.kanarek.HomeActivity
 import com.kanarek.R
 import com.kanarek.cast.CastGlue
 import com.kanarek.data.SettingsStore
 import com.kanarek.data.Station
+import com.kanarek.data.StationKind
 import com.kanarek.data.stationIndexForHandoff
 import com.kanarek.data.readBytesCapped
 import com.kanarek.widget.PlayerWidgetProvider
@@ -183,10 +186,20 @@ class PlayerService : MediaSessionService() {
                     setHandleAudioBecomingNoisy(true)
                 }
         activePlayer = player
-        session = MediaSession.Builder(this, player).build()
+        session = MediaSession.Builder(this, player).setSessionActivity(openPlayerIntent()).build()
 
         playerListener =
             object : Player.Listener {
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    // The UI binds locally, so no controller registers the session. Unregistered,
+                    // media3 keeps no foreground service and Android ends background playback.
+                    // Added on first play, not in onCreate: browsing stations shows no notification.
+                    if (playWhenReady) addSession(session)
+                }
+
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (isPlaying) onPlaybackRecovering()
                     pushState()
@@ -269,19 +282,41 @@ class PlayerService : MediaSessionService() {
         }
     }
 
+    /** Target of a tap on the media notification. */
+    private fun openPlayerIntent(): PendingIntent =
+        PendingIntent.getActivity(
+            this,
+            0,
+            // The action keeps this apart from the news notification's PendingIntent, which has the
+            // same component and request code; extras do not tell PendingIntents apart.
+            Intent(this, HomeActivity::class.java)
+                .setAction(ACTION_OPEN_PLAYER)
+                .putExtra(HomeActivity.EXTRA_PAGE, HomeActivity.PAGE_PLAYER),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
 
     override fun onBind(intent: Intent): IBinder? =
         if (intent.action == SERVICE_INTERFACE) super.onBind(intent) else binder
 
     override fun onUnbind(intent: Intent): Boolean {
-        if (intent.action != SERVICE_INTERFACE && this::player.isInitialized) {
-            videoSurfaceGeneration++
-            currentVideoSurface = null
-            player.clearVideoSurface()
-        }
-        return super.onUnbind(intent)
+        if (intent.action == SERVICE_INTERFACE || !this::player.isInitialized) return super.onUnbind(intent)
+        // Video cannot outlive its screen: leaving ends it, as before. Radio and casting play on.
+        if (activePlayer === player && isPlayingVideo()) close()
+        videoSurfaceGeneration++
+        currentVideoSurface = null
+        player.clearVideoSurface()
+        // True, so this runs again when the UI rebinds to the surviving service and leaves once more.
+        return true
     }
+
+    private fun isPlayingVideo(): Boolean =
+        when (_uiState.value.currentStation?.kind) {
+            StationKind.TV -> true
+            StationKind.UNKNOWN -> player.currentTracks.containsType(C.TRACK_TYPE_VIDEO)
+            StationKind.RADIO, null -> false
+        }
 
     override fun onStartCommand(
         intent: Intent?,
@@ -292,8 +327,16 @@ class PlayerService : MediaSessionService() {
             ACTION_TOGGLE -> if (PlayerActionAuth.accepts(this, intent)) togglePlayPause()
             ACTION_NEXT -> if (PlayerActionAuth.accepts(this, intent)) next()
             ACTION_PREV -> if (PlayerActionAuth.accepts(this, intent)) previous()
+            ACTION_CLOSE -> if (PlayerActionAuth.accepts(this, intent)) close()
         }
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    /** "Close app": ends playback on a cast receiver too, even with an outside controller still bound. */
+    private fun close() {
+        retryJob?.cancel()
+        activePlayer.stop()
+        pauseAllPlayersAndStopSelf()
     }
 
     fun setPlaylist(stations: List<Station>) {
@@ -478,6 +521,8 @@ class PlayerService : MediaSessionService() {
                 target.playWhenReady = wasPlaying
             }
         }
+        // A receiver that is already playing fires no playWhenReady change.
+        if (target.playWhenReady) addSession(session)
         pushState()
     }
 
@@ -660,6 +705,8 @@ class PlayerService : MediaSessionService() {
 
     companion object {
         const val ACTION_TOGGLE = "com.kanarek.player.action.TOGGLE"
+        const val ACTION_CLOSE = "com.kanarek.player.action.CLOSE"
+        private const val ACTION_OPEN_PLAYER = "com.kanarek.player.action.OPEN_PLAYER"
         const val ACTION_NEXT = "com.kanarek.player.action.NEXT"
         const val ACTION_PREV = "com.kanarek.player.action.PREV"
 

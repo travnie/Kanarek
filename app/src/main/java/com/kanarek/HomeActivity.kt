@@ -48,6 +48,8 @@ import com.kanarek.scanner.ScanTileToken
 import com.kanarek.files.IncomingBenchFile
 import com.kanarek.files.IncomingBenchFiles
 import com.kanarek.files.ShareReplayGuard
+import com.kanarek.player.PlayerActionAuth
+import com.kanarek.player.PlayerService
 import com.kanarek.data.NewsRepository
 import com.kanarek.data.SettingsStore
 import com.kanarek.ui.PlayerScreen
@@ -69,6 +71,9 @@ import kotlinx.coroutines.withContext
 class HomeActivity : ComponentActivity() {
     private val requestedPage = mutableIntStateOf(PAGE_READER)
     private var visiblePage = PAGE_READER
+
+    // A repeated request for the same page (notification, widget) must steer the pager again.
+    private val pageRequests = mutableIntStateOf(0)
     private val scanRequest = mutableIntStateOf(0)
     private val consumedScanRequest = mutableIntStateOf(0)
     private val inboundFile = mutableStateOf<IncomingBenchFile?>(null)
@@ -132,6 +137,7 @@ class HomeActivity : ComponentActivity() {
                     repository = repository,
                     themeMode = themeMode,
                     requestedPage = requestedPage.intValue,
+                    pageRequest = pageRequests.intValue,
                     onPageChanged = { visiblePage = it },
                     pendingScanRequest = scanRequest.intValue.takeIf { it > consumedScanRequest.intValue } ?: 0,
                     inboundFile = inboundFile.value,
@@ -153,7 +159,12 @@ class HomeActivity : ComponentActivity() {
                     onScanRequestConsumed = { id ->
                         if (id > consumedScanRequest.intValue) consumedScanRequest.intValue = id
                     },
-                    onCloseApp = { finishAffinity() },
+                    // Playback outlives the screens; "Close app" is the one exit that ends it.
+                    onCloseApp = {
+                        val close = Intent(this, PlayerService::class.java).setAction(PlayerService.ACTION_CLOSE)
+                        startService(PlayerActionAuth.attach(this, close))
+                        finishAffinity()
+                    },
                 )
             }
         }
@@ -172,7 +183,10 @@ class HomeActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         requestedPage.intValue = intent.getIntExtra(EXTRA_PAGE, requestedPage.intValue).coerceIn(PAGE_READER, PAGE_TOOLS)
-        if (intent.hasExtra(EXTRA_PAGE)) visiblePage = requestedPage.intValue
+        if (intent.hasExtra(EXTRA_PAGE)) {
+            visiblePage = requestedPage.intValue
+            pageRequests.intValue++
+        }
         if (ScanTileToken.consume(intent.getStringExtra(EXTRA_SCAN_TOKEN))) scanRequest.intValue++
         // Before parsing starts: the IO thread reads the same extras.
         shares.markLateDelivery(intent)
@@ -203,6 +217,7 @@ private fun HomeShell(
     repository: NewsRepository,
     themeMode: AppThemeMode,
     requestedPage: Int,
+    pageRequest: Int,
     onPageChanged: (Int) -> Unit,
     pendingScanRequest: Int,
     onScanRequestConsumed: (Int) -> Unit,
@@ -217,7 +232,7 @@ private fun HomeShell(
     LaunchedEffect(pagerState.currentPage) { onPageChanged(pagerState.currentPage) }
 
     // External page requests (widget deep-link via onNewIntent) steer the pager.
-    LaunchedEffect(requestedPage, pendingScanRequest, inboundFile?.id) {
+    LaunchedEffect(requestedPage, pageRequest, pendingScanRequest, inboundFile?.id) {
         // A second Tile tap may target Tools while requestedPage already equals PAGE_TOOLS.
         if (pagerState.currentPage != requestedPage) pagerState.animateScrollToPage(requestedPage)
     }
