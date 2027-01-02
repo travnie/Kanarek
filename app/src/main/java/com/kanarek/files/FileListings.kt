@@ -3,6 +3,7 @@ package com.kanarek.files
 import android.net.Uri
 import android.os.CancellationSignal
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -11,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 internal data class FileListing(val name: String?, val size: Long?)
 
@@ -19,11 +21,15 @@ internal object FileListings {
     private const val CONCURRENCY = 4
     private const val TIMEOUT_MS = 10_000L
 
-    // A provider may ignore cancellation and keep its thread. Such queries are abandoned on
-    // their own capped pool, so they can neither hold a permit nor starve Dispatchers.IO.
+    private class Query(val signal: CancellationSignal, val result: Deferred<FileListing?>)
+
+    // A provider may ignore cancellation and keep its thread. Queries run on their own capped
+    // pool, one per URI, so they can neither pile up nor starve Dispatchers.IO.
     private val detached =
         CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(MAX_WORKSPACE_FILES))
+    private val running = ConcurrentHashMap<Uri, Query>()
 
+    /** Reports only answered queries; a failed or timed-out one is asked again by a later load. */
     suspend fun load(
         sources: List<NativeFile>,
         query: (Uri, CancellationSignal) -> FileListing,
@@ -34,22 +40,26 @@ internal object FileListings {
         sources.forEach { source ->
             val uri = source.uri ?: return@forEach
             launch {
-                permits.withPermit { abandonable(timeoutMs) { query(uri, it) } }
-                    ?.let { onLoaded(source, it) }
+                permits.withPermit { await(uri, timeoutMs, query) }?.let { onLoaded(source, it) }
             }
         }
     }
 
-    private suspend fun abandonable(timeoutMs: Long, query: (CancellationSignal) -> FileListing): FileListing? {
-        val signal = CancellationSignal()
-        val result = detached.async { runCatching { query(signal) }.getOrNull() }
-        try {
-            return withTimeoutOrNull(timeoutMs) { result.await() }
-        } finally {
-            if (!result.isCompleted) {
-                signal.cancel()
-                result.cancel()
-            }
+    // Cancelling the caller leaves the query running for the next load to pick up.
+    private suspend fun await(
+        uri: Uri,
+        timeoutMs: Long,
+        query: (Uri, CancellationSignal) -> FileListing,
+    ): FileListing? {
+        val current = running.computeIfAbsent(uri) {
+            val signal = CancellationSignal()
+            Query(signal, detached.async { runCatching { query(uri, signal) }.getOrNull() })
         }
+        current.result.invokeOnCompletion { running.remove(uri, current) }
+        // Already given up on and still stuck: don't spend a permit on it again.
+        if (current.signal.isCanceled && !current.result.isCompleted) return null
+        val listing = withTimeoutOrNull(timeoutMs) { current.result.await() }
+        if (!current.result.isCompleted) current.signal.cancel()
+        return listing
     }
 }

@@ -65,6 +65,9 @@ internal class FilesWorkspace(
     private var inlineFiles by mutableStateOf<List<NativeFile>>(emptyList())
     // Provider names are session-only too.
     val listings = mutableStateMapOf<NativeFile, FileListing>()
+    // Bumped when files are opened again, so their rows are asked again.
+    var reopened by mutableStateOf(0)
+        private set
     var unfinishedExport by exportPending
     val hasPendingExport get() = pendingSourceKey.value != null
     var revision by mutableStateOf(0)
@@ -80,6 +83,8 @@ internal class FilesWorkspace(
         val merged = (savedUris.value + uris.map(Uri::toString)).distinct()
         if (merged.size + inlineFiles.size > MAX_WORKSPACE_FILES) return false
         savedUris.value = ArrayList(merged)
+        uris.forEach { listings.remove(NativeFile(it)) }
+        reopened++
         // Reopening an existing URI can renew a temporary permission; select and
         // reinspect it instead of treating a valid duplicate as a limit error.
         uris.firstOrNull()?.let { selectedKey.value = it.toString() }
@@ -315,11 +320,17 @@ internal fun NativeFilesScreen(workspace: FilesWorkspace, modifier: Modifier, on
 
     LaunchedEffect(source, workspace.revision) { operations.inspect(source, workspace.revision) }
     val sources = workspace.sources
-    LaunchedEffect(sources, workspace.revision) {
+    // Not keyed on revision: selecting a row must not restart the list queries.
+    LaunchedEffect(sources, workspace.reopened) {
+        // A stuck query can outlive the screen; keep the Activity out of it.
+        val resolver = context.applicationContext.contentResolver
         FileListings.load(
             sources.filterNot { it in workspace.listings },
-            { uri, signal -> NativeFiles.openable(context.contentResolver, uri, signal) },
-        ) { file, listing -> workspace.listings[file] = listing }
+            { uri, signal -> NativeFiles.openable(resolver, uri, signal) },
+        ) { file, listing ->
+            // The row may have been removed while the query was running.
+            if (file in workspace.sources) workspace.listings[file] = listing
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), operations::receiveFiles)
     val save = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult(), operations::receiveSave)
@@ -341,7 +352,7 @@ internal fun NativeFilesScreen(workspace: FilesWorkspace, modifier: Modifier, on
         items(sources, key = { "work:" + workspace.key(it) }) { file ->
             val listing = workspace.listings[file]
             FileRow(
-                file, file == source, inspection?.metadata?.name?.takeIf { file == source } ?: listing?.name,
+                file, file == source, listing?.name ?: inspection?.metadata?.name?.takeIf { file == source },
                 listing?.size, operations.busy, { workspace.select(file) }, { workspace.remove(file) },
             )
         }
@@ -378,13 +389,14 @@ private fun FileRow(
     onSelect: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val bytes = size ?: remember(file) { file.inlineText?.encodeToByteArray()?.size?.toLong() }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = onSelect) {
             val label = name ?: file.uri?.lastPathSegment?.substringAfterLast('/')?.filterNot { it.isISOControl() }?.take(100)
-                ?: stringResource(R.string.files_shared_text) + " · ${file.inlineId}"
+                ?: stringResource(R.string.files_shared_text) + " · " + (file.inlineId ?: "")
             Column(Modifier.fillMaxWidth()) {
                 Text(label, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                size?.let {
+                bytes?.let {
                     Text(
                         Formatter.formatShortFileSize(LocalContext.current, it),
                         style = MaterialTheme.typography.bodySmall,
