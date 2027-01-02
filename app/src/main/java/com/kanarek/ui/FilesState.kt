@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.kanarek.R
 import com.kanarek.files.FileEntries
+import com.kanarek.files.FileEntry
 import com.kanarek.files.FileListing
 import com.kanarek.files.IncomingBenchFile
 import com.kanarek.files.IncomingBenchFiles
@@ -84,6 +85,13 @@ internal class FilesWorkspace(
         revision++
         opened(uris)
         return true
+    }
+
+    /** Opens a list row. The history drops a file whose access is gone, so what the row said stays here. */
+    fun openRow(entry: FileEntry) {
+        if (entry.name != null) listings.getOrPut(entry.source) { FileListing(entry.name, entry.size, entry.mime) }
+        val uri = entry.source.uri
+        if (entry.openedAt != null && uri != null) open(uri) else select(entry.source)
     }
 
     /** Shows a remembered file without holding it in the session. */

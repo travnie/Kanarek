@@ -161,10 +161,7 @@ internal fun FilesPage(
                 filter = filter,
                 onFilter = { filter = it },
                 busy = operations.busy,
-                onOpen = { entry ->
-                    val uri = entry.source.uri
-                    if (entry.openedAt != null && uri != null) workspace.open(uri) else workspace.select(entry.source)
-                },
+                onOpen = workspace::openRow,
                 onRemove = { workspace.hide(listOf(it.key)) },
                 onClear = { workspace.hide(entries.map { it.key }) },
                 modifier = modifier,
@@ -291,7 +288,8 @@ internal fun FilesListScaffold(
             if (canOpen) {
                 ExtendedFloatingActionButton(
                     onClick = onOpen,
-                    icon = { Icon(Icons.Filled.FolderOpen, contentDescription = null) },
+                    // The extended FAB drops the text's semantics, so the icon carries the name.
+                    icon = { Icon(Icons.Filled.FolderOpen, contentDescription = stringResource(R.string.files_open)) },
                     text = { Text(stringResource(R.string.files_open)) },
                 )
             }

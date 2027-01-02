@@ -2,6 +2,8 @@ package com.kanarek.ui
 
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
+import com.kanarek.files.FileEntries
+import com.kanarek.files.FileEntry
 import com.kanarek.files.NativeFile
 import com.kanarek.files.RecentFile
 import org.junit.Assert.assertEquals
@@ -37,6 +39,13 @@ class FilesWorkspaceTest {
         workspace.close()
         assertEquals(setOf(uri("a")), workspace.openUris())
         assertEquals(NativeFile(uri("a")), workspace.takeExportSource())
+    }
+
+    @Test fun anOpenedRowKeepsItsNameWhenTheHistoryDropsIt() {
+        val source = NativeFile(uri("a"))
+        workspace.openRow(FileEntry(uri("a").toString(), source, "a.pdf", 51, null, 1))
+        assertEquals(source, workspace.selected)
+        assertEquals("a.pdf", FileEntries.entry(source, null, workspace.listings[source]).name)
     }
 
     @Test fun historyTakesOverTheSessionCopy() {
