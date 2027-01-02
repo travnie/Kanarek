@@ -458,7 +458,8 @@ private fun LazyListScope.recentItems(
             TextButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = { onOpen(file.uri) }) {
                 Text(
                     file.name ?: file.uri.lastPathSegment?.substringAfterLast('/')
-                        ?.filterNot { it.isISOControl() }?.take(100).orEmpty(),
+                        ?.filterNot { it.isISOControl() }?.take(100)?.ifBlank { null }
+                        ?: file.uri.authority.orEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

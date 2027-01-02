@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 
 internal data class RecentFile(val uri: Uri, val name: String?, val openedAt: Long)
 
@@ -53,17 +54,25 @@ internal class RecentFiles(
     @Synchronized
     fun reconcile() {
         val held = grants.held()
-        val kept = read().filter { it.uri in held }
-        if (save(kept)) (held - kept.map { it.uri }.toSet()).forEach(grants::release)
+        val heldKeys = held.map { it.grantKey() }.toSet()
+        val stored = read()
+        val kept = stored.filter { it.uri.grantKey() in heldKeys }
+        // Nothing to drop: publish without writing, so a full disk cannot hide the list.
+        if (kept.size == stored.size) published.value = kept else if (!save(kept)) return
+        val keptKeys = kept.map { it.uri.grantKey() }.toSet()
+        held.filterNot { it.grantKey() in keptKeys }.forEach(grants::release)
     }
 
     /** Remembers the files whose sender or provider allows a persisted grant. */
     @Synchronized
     fun add(uris: List<Uri>) {
         val granted = uris.filter(NativeFiles::allowed).distinct().filter(grants::take)
-        if (granted.isEmpty()) return
-        val old = read()
-        val names = old.associate { it.uri to it.name }
+        val stored = read()
+        // Entries whose grant was revoked meanwhile go now, not at the next reconcile().
+        val heldKeys = grants.held().map { it.grantKey() }.toSet()
+        val old = stored.filter { it.uri.grantKey() in heldKeys }
+        if (granted.isEmpty() && old.size == stored.size) return
+        val names = stored.associate { it.uri to it.name }
         val time = now()
         val merged = granted.map { RecentFile(it, names[it], time) } + old.filterNot { it.uri in granted }
         if (save(merged.take(MAX_ENTRIES))) {
@@ -91,10 +100,20 @@ internal class RecentFiles(
         if (save(emptyList())) grants.held().forEach(grants::release)
     }
 
-    // A missing or damaged file is an empty list; reconcile() then releases what it named.
-    private fun read(): List<RecentFile> = runCatching {
-        val array = JSONArray(store.readFully().decodeToString())
-        List(array.length()) { index ->
+    // A missing or damaged file is an empty list; reconcile() then releases what it named. Any
+    // other read error aborts the call, so one bad read cannot wipe the history.
+    private fun read(): List<RecentFile> {
+        val bytes = try {
+            store.readFully()
+        } catch (_: FileNotFoundException) {
+            return emptyList()
+        }
+        return runCatching { parse(bytes.decodeToString()) }.getOrDefault(emptyList())
+    }
+
+    private fun parse(json: String): List<RecentFile> {
+        val array = JSONArray(json)
+        return List(array.length()) { index ->
             val entry = array.getJSONObject(index)
             RecentFile(
                 Uri.parse(entry.getString(KEY_URI)),
@@ -102,7 +121,11 @@ internal class RecentFiles(
                 entry.getLong(KEY_TIME),
             )
         }.filter { NativeFiles.allowed(it.uri) }
-    }.getOrDefault(emptyList())
+    }
+
+    // A picker URI from another profile reads "10@authority"; persisted grants drop the "10@".
+    private fun Uri.grantKey(): String =
+        buildUpon().encodedAuthority(encodedAuthority?.substringAfterLast('@')).build().toString()
 
     private fun save(entries: List<RecentFile>): Boolean = runCatching {
         val array = JSONArray()
@@ -113,13 +136,12 @@ internal class RecentFiles(
             )
         }
         val output = store.startWrite()
-        try {
+        runCatching {
             output.write(array.toString().encodeToByteArray())
+            // finishWrite() only logs a failed sync.
+            output.fd.sync()
             store.finishWrite(output)
-        } catch (failure: Exception) {
-            store.failWrite(output)
-            throw failure
-        }
+        }.onFailure { store.failWrite(output) }.getOrThrow()
         published.value = entries
     }.isSuccess
 
