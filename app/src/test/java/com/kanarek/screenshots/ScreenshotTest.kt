@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.view.View
@@ -18,12 +19,23 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
 import androidx.work.Configuration
 import androidx.work.WorkManager
@@ -34,7 +46,21 @@ import com.kanarek.R
 import com.kanarek.data.NewsItem
 import com.kanarek.data.Station
 import com.kanarek.data.StationKind
+import com.kanarek.files.FileEntries
+import com.kanarek.files.FileEntry
+import com.kanarek.files.FileFilter
+import com.kanarek.files.FileListing
+import com.kanarek.files.FileMetadata
+import com.kanarek.files.FilePreviews
+import com.kanarek.files.NativeFile
+import com.kanarek.files.NativeInspection
+import com.kanarek.files.RecentFile
 import com.kanarek.player.PlayerUiState
+import com.kanarek.ui.FileScreen
+import com.kanarek.ui.FileScreenActions
+import com.kanarek.ui.FileScreenState
+import com.kanarek.ui.FilesList
+import com.kanarek.ui.FilesListScaffold
 import com.kanarek.ui.NowPlayingCard
 import com.kanarek.ui.theme.KanarekTheme
 import com.kanarek.widget.KanarekWidgetProvider
@@ -48,6 +74,7 @@ import com.kanarek.widget.QuoteRemoteViewsService
 import com.kanarek.widget.QuoteWidgetProvider
 import com.kanarek.widget.WidgetSizeClass
 import java.time.Duration
+import java.time.ZoneOffset
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,6 +129,112 @@ class ScreenshotTest {
             captureScreenRoboImage("$OUT/$name.png")
         }
     }
+
+    /** Draws one composable with made-up data, for screens that need files to show anything. */
+    private fun draw(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).copyPixelsToBuffer(java.nio.IntBuffer.allocate(1))
+        Robolectric.buildActivity(ComponentActivity::class.java).setup().use { activity ->
+            activity.get().setContent {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                    KanarekTheme(dynamicColor = false) { Surface { content() } }
+                }
+            }
+            idle()
+            captureScreenRoboImage("$OUT/$name.png")
+        }
+    }
+
+    private val now = 1_798_884_000_000L
+
+    private fun entry(name: String, size: Long, daysAgo: Int?): FileEntry {
+        val uri = Uri.parse("content://example.test/file").buildUpon().appendPath(name).build()
+        val saved = daysAgo?.let { RecentFile(uri, name, now - it * 86_400_000L, size) }
+        return FileEntries.entry(NativeFile(uri), saved, FileListing(name, size))
+    }
+
+    private val sample = listOf(
+        entry("Rozkład jazdy zima.pdf", 1_200_000, 0),
+        entry("moje-stacje.m3u", 4_200, 0),
+        entry("udostępnione.jpg", 380_000, null),
+        entry("zdjecia-grudzien.zip", 48_000_000, 1),
+        entry("notatki z zebrania.md", 6_000, 4),
+    )
+
+    private fun list(name: String, filter: FileFilter = FileFilter.ALL, fontScale: Float = 1f) =
+        draw(name, fontScale) {
+            FilesList(
+                FileEntries.group(sample, filter, now, ZoneOffset.UTC), filter, {}, busy = false,
+                onOpen = {}, onRemove = {}, onClear = {},
+            )
+        }
+
+    private fun listPage(name: String, removed: Boolean) = draw(name) {
+        val snackbar = remember { SnackbarHostState() }
+        if (removed) {
+            LaunchedEffect(Unit) {
+                snackbar.showSnackbar("Usunięto z listy", "Cofnij", duration = SnackbarDuration.Indefinite)
+            }
+        }
+        FilesListScaffold(canOpen = true, snackbar, onMenu = {}, onCodebench = {}, onOpen = {}) { padding ->
+            FilesList(
+                FileEntries.group(if (removed) sample.drop(1) else sample, FileFilter.ALL, now, ZoneOffset.UTC),
+                FileFilter.ALL, {},
+                busy = false, onOpen = {}, onRemove = {}, onClear = {},
+                modifier = Modifier.fillMaxSize().padding(padding),
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun filesPage() = listPage("files_page_pl", removed = false)
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun filesPageRemoved() = listPage("files_page_removed_pl", removed = true)
+
+    @Test
+    @Config(qualifiers = "+pl-night")
+    fun filesPageDark() = listPage("files_page_dark_pl", removed = false)
+
+    private fun file(name: String, open: Boolean = false, failed: Boolean = false) = draw(name) {
+        val info = NativeInspection(
+            FileMetadata("Rozkład jazdy zima.pdf", "application/pdf", 1_200_000),
+            FilePreviews.inspect(byteArrayOf(0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0), false),
+        )
+        FileScreen(
+            FileScreenState(sample.first(), info.takeUnless { failed }, failed = failed),
+            FileScreenActions(),
+            detailsInitiallyOpen = open,
+        )
+    }
+
+    @Test fun filesListLight() = list("files_list_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun filesListDark() = list("files_list_dark")
+
+    @Test fun filesListLargeFont() = list("files_list_large_font", fontScale = 2f)
+
+    @Test fun filesListFiltered() = list("files_list_media", FileFilter.MEDIA)
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun filesListPolish() = list("files_list_pl")
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun fileScreen() = file("file_screen")
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun fileScreenDetails() = file("file_screen_details", open = true)
+
+    @Test
+    @Config(qualifiers = "+pl")
+    fun fileScreenUnreadable() = file("file_screen_unreadable", failed = true)
 
     private fun nowPlayingBar(name: String, playing: Boolean) {
         val station = Station("1", "Radio ZET", "https://example.com/zet", kind = StationKind.RADIO)

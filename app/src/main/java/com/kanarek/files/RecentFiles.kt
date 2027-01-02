@@ -16,7 +16,14 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 
-internal data class RecentFile(val uri: Uri, val name: String?, val openedAt: Long)
+internal data class RecentFile(
+    val uri: Uri,
+    val name: String?,
+    val openedAt: Long,
+    // Saved so the list can be drawn without asking every provider.
+    val size: Long? = null,
+    val mime: String? = null,
+)
 
 /** Persisted read grants. Nothing else in the app may hold one: reconcile() releases strays. */
 internal interface UriGrants {
@@ -88,40 +95,32 @@ internal class RecentFiles(
         val heldKeys = grants.held().map { it.grantKey() }.toSet()
         val old = stored.filter { it.uri.grantKey() in heldKeys }
         if (granted.isEmpty() && old.size == stored.size) return
-        val names = stored.associate { it.uri to it.name }
+        val known = stored.associateBy { it.uri }
         val time = now()
-        val merged = granted.map { RecentFile(it, names[it], time) } + old.filterNot { it.uri in granted }
+        val merged = granted.map { known[it]?.copy(openedAt = time) ?: RecentFile(it, null, time) } +
+            old.filterNot { it.uri in granted }
         val evicted = merged.asReversed().filterNot { it.uri in keep }
             .take((merged.size - MAX_ENTRIES).coerceAtLeast(0))
         if (save(merged - evicted.toSet())) {
             evicted.forEach { grants.release(it.uri) }
         } else {
-            granted.filterNot { it in names }.forEach(grants::release)
+            granted.filterNot { it in known }.forEach(grants::release)
         }
     }
 
+    /** Keeps what the provider said; a null argument leaves the saved value alone. */
     @Synchronized
-    fun describe(uri: Uri, name: String) {
+    fun describe(uri: Uri, name: String?, size: Long? = null, mime: String? = null) {
         val old = read()
-        if (old.any { it.uri == uri && it.name != name }) {
-            save(old.map { if (it.uri == uri) it.copy(name = name) else it })
+        val new = old.map {
+            if (it.uri != uri) it else it.copy(name = name ?: it.name, size = size ?: it.size, mime = mime ?: it.mime)
         }
+        if (new != old) save(new)
     }
 
     @Synchronized
     fun remove(uri: Uri) {
         if (save(read().filterNot { it.uri == uri })) grants.release(uri)
-    }
-
-    /** [keep]: files open right now, which would become unreadable without their grant. */
-    @Synchronized
-    fun clear(keep: Set<Uri> = emptySet()) {
-        val (kept, dropped) = read().partition { it.uri in keep }
-        if (!save(kept)) return
-        // The stored URI keeps the profile id that releasing needs; held() covers strays.
-        dropped.forEach { grants.release(it.uri) }
-        val keptKeys = kept.map { it.uri.grantKey() }.toSet()
-        grants.held().filterNot { it.grantKey() in keptKeys }.forEach(grants::release)
     }
 
     // A missing or damaged file is an empty list; reconcile() then releases what it named. Any
@@ -143,6 +142,8 @@ internal class RecentFiles(
                 Uri.parse(entry.getString(KEY_URI)),
                 entry.optString(KEY_NAME).ifEmpty { null },
                 entry.getLong(KEY_TIME),
+                if (entry.has(KEY_SIZE)) entry.getLong(KEY_SIZE) else null,
+                entry.optString(KEY_MIME).ifEmpty { null },
             )
         }.filter { NativeFiles.allowed(it.uri) }
     }
@@ -156,7 +157,7 @@ internal class RecentFiles(
         entries.forEach {
             array.put(
                 JSONObject().put(KEY_URI, it.uri.toString()).put(KEY_NAME, it.name.orEmpty())
-                    .put(KEY_TIME, it.openedAt),
+                    .put(KEY_TIME, it.openedAt).putOpt(KEY_SIZE, it.size).putOpt(KEY_MIME, it.mime),
             )
         }
         val output = store.startWrite()
@@ -174,6 +175,8 @@ internal class RecentFiles(
         private const val KEY_URI = "uri"
         private const val KEY_NAME = "name"
         private const val KEY_TIME = "openedAt"
+        private const val KEY_SIZE = "size"
+        private const val KEY_MIME = "mime"
 
         // One thread keeps calls in the order the UI made them.
         private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))

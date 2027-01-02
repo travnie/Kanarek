@@ -208,9 +208,6 @@
     <string name="open_with_too_large">Plik ma ponad 4 MB. Otwórz go przez wybór plików w Bench.</string>
     <string name="open_with_failed_title">Nie zaimportowano pliku</string>
     <string name="files_title">Pliki</string>
-    <string name="files_session">Pliki pozostają u dostawców. Otwarte trafiają na listę ostatnich, jeśli dostawca na to pozwala; udostępniony tekst jest dostępny tylko w tej sesji.</string>
-    <string name="files_recent">Ostatnie (%1$d)</string>
-    <string name="files_recent_clear">Wyczyść ostatnie</string>
     <string name="files_open">Otwórz pliki</string>
     <string name="files_clear">Wyczyść listę</string>
     <string name="files_remove">Usuń z listy</string>
@@ -238,4 +235,20 @@
     <string name="files_empty_privacy">Pliki zostają tam, gdzie są. Kanarek widzi tylko te, które wskażesz.</string>
     <string name="files_empty_share">Możesz też wysłać plik do Kanarka przez „Udostępnij” w innej aplikacji.</string>
     <string name="files_scan">Skanuj kod</string>
+    <string name="files_today">Dzisiaj</string>
+    <string name="files_earlier">Wcześniej</string>
+    <string name="files_filter_all">Wszystkie</string>
+    <string name="files_filter_documents">Dokumenty</string>
+    <string name="files_filter_media">Media</string>
+    <string name="files_filter_archives">Archiwa</string>
+    <string name="files_filter_empty">Brak plików tego rodzaju</string>
+    <string name="files_session_only">tylko teraz</string>
+    <string name="files_more">Więcej: %1$s</string>
+    <string name="files_removed">Usunięto z listy</string>
+    <string name="files_undo">Cofnij</string>
+    <string name="files_back">Wstecz</string>
+    <string name="files_retry">Spróbuj ponownie</string>
+    <string name="files_pick_again">Wskaż ponownie</string>
+    <string name="files_details">Szczegóły</string>
+    <string name="files_compute">Oblicz</string>
 </resources>

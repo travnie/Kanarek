@@ -31,6 +31,20 @@ private val LightColors =
         surfaceVariant = LightSurfaceMuted,
         onSurfaceVariant = LightTextMuted,
         outline = LightBorder,
+        outlineVariant = LightBorder,
+        // The roles Material would otherwise fill with its own purple.
+        surfaceContainerLowest = LightSurface,
+        surfaceContainerLow = LightSurface,
+        surfaceContainer = LightSurfaceMuted,
+        surfaceContainerHigh = LightSurfaceMuted,
+        surfaceContainerHighest = LightSurfaceMuted,
+        tertiaryContainer = Color(0xFFFFF0C7),
+        onTertiaryContainer = Color(0xFF6B4A00),
+        errorContainer = Color(0xFFFBE5E3),
+        onErrorContainer = Color(0xFF9E1F18),
+        inverseSurface = DarkSurfaceMuted,
+        inverseOnSurface = DarkText,
+        inversePrimary = AccentDark,
     )
 
 private val DarkColors =
@@ -52,6 +66,19 @@ private val DarkColors =
         surfaceVariant = DarkSurfaceMuted,
         onSurfaceVariant = DarkTextMuted,
         outline = DarkBorder,
+        outlineVariant = DarkBorder,
+        surfaceContainerLowest = DarkBg,
+        surfaceContainerLow = DarkSurface,
+        surfaceContainer = DarkSurfaceMuted,
+        surfaceContainerHigh = DarkSurfaceMuted,
+        surfaceContainerHighest = DarkSurfaceMuted,
+        tertiaryContainer = Color(0xFF4A3800),
+        onTertiaryContainer = Color(0xFFFFDEA6),
+        errorContainer = Color(0xFF6E1B16),
+        onErrorContainer = Color(0xFFFFDAD6),
+        inverseSurface = LightSurfaceMuted,
+        inverseOnSurface = LightText,
+        inversePrimary = Accent,
     )
 
 @Composable
