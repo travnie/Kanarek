@@ -113,8 +113,8 @@ class NativeFilesTest {
         val first = FilesWorkspace(uris, selection, pendingExport)
         val uri = oneUri
         assertTrue(first.add(listOf(uri)))
-        assertTrue(first.add(IncomingBenchFile(1, null, "shared-text.txt", textMime, 5, BenchFileTarget.DOC, hello)))
-        assertTrue(first.add(IncomingBenchFile(2, null, "shared-text.txt", textMime, 5, BenchFileTarget.DOC, "world")))
+        assertTrue(first.add(IncomingBenchFile(1, null, "shared-text.txt", textMime, 5, null, hello)))
+        assertTrue(first.add(IncomingBenchFile(2, null, "shared-text.txt", textMime, 5, null, "world")))
         assertEquals(3, first.sources.size)
         first.unfinishedExport = true
         val restored = FilesWorkspace(uris, selection, pendingExport)

@@ -13,7 +13,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 
-enum class BenchFileTarget { CODE, DOC, STREAM }
+enum class BenchFileTarget { CODE, STREAM }
 
 data class IncomingBenchFile(
     val id: Long,
@@ -21,7 +21,7 @@ data class IncomingBenchFile(
     val filename: String,
     val mime: String,
     val size: Long?,
-    val suggested: BenchFileTarget,
+    val suggested: BenchFileTarget?,
     val inlineText: String? = null,
     val attachmentUris: List<Uri> = listOfNotNull(uri),
 )
@@ -45,7 +45,7 @@ object IncomingBenchFiles {
     const val MAX_PREVIEW_BYTES = 4 * 1024 * 1024
     private val nextId = AtomicLong(0)
 
-    fun classify(filename: String, mime: String): BenchFileTarget {
+    fun classify(filename: String, mime: String): BenchFileTarget? {
         val name = filename.lowercase()
         val media = mime.lowercase().substringBefore(';')
         if (name.endsWith(".m3u") || name.endsWith(".m3u8") ||
@@ -58,18 +58,20 @@ object IncomingBenchFiles {
             name.endsWith(".gif") || name.endsWith(".svg") ||
             media.startsWith("image/")
         ) return BenchFileTarget.CODE
-        return BenchFileTarget.DOC
+        return null
     }
 
-    fun destinations(source: IncomingBenchFile): List<BenchFileTarget> = if (source.attachmentUris.size > 1) emptyList() else when (source.suggested) {
-        BenchFileTarget.CODE -> listOf(BenchFileTarget.CODE, BenchFileTarget.DOC)
-        BenchFileTarget.STREAM -> listOf(BenchFileTarget.STREAM, BenchFileTarget.DOC)
-        BenchFileTarget.DOC -> if (source.filename.endsWith(".xml", true) ||
-            source.mime.equals("application/xml", true) ||
-            source.mime.equals("text/xml", true)
-        ) listOf(BenchFileTarget.DOC, BenchFileTarget.STREAM)
-        else listOf(BenchFileTarget.DOC)
-    }
+    // Files is always available; only specialized single-file imports use a Bench.
+    fun destinations(source: IncomingBenchFile): List<BenchFileTarget> =
+        if (source.attachmentUris.size > 1) emptyList() else when (source.suggested) {
+            BenchFileTarget.CODE -> listOf(BenchFileTarget.CODE)
+            BenchFileTarget.STREAM -> listOf(BenchFileTarget.STREAM)
+            null -> if (source.filename.endsWith(".xml", true) ||
+                source.mime.equals("application/xml", true) ||
+                source.mime.equals("text/xml", true)
+            ) listOf(BenchFileTarget.STREAM)
+            else emptyList()
+        }
 
     internal fun reserveShareId(): Long = nextId.incrementAndGet()
 
@@ -115,7 +117,7 @@ object IncomingBenchFiles {
         if (bytes > MAX_PREVIEW_BYTES) return null
         return IncomingBenchFile(
             id, null, "shared-text.txt", "text/plain",
-            bytes.toLong(), BenchFileTarget.DOC, text,
+            bytes.toLong(), null, text,
         )
     }
 
@@ -180,7 +182,7 @@ object IncomingBenchFiles {
 
     // No URI, file path or JS native-command interface is exposed to the page.
     // All strings are JSON-quoted and the content is encoded as base64.
-    fun importJavascript(payload: PreparedBenchFile, requireFilesIngress: Boolean = false): String {
+    fun importJavascript(payload: PreparedBenchFile): String {
         val inputId = when (payload.target) {
             BenchFileTarget.CODE -> "fileInput"
             BenchFileTarget.STREAM -> if (payload.filename.endsWith(".xmltv", true) ||
@@ -188,14 +190,6 @@ object IncomingBenchFiles {
                 payload.mime.equals("application/xml", true) ||
                 payload.mime.equals("text/xml", true)
             ) "epgFile" else "playlistFile"
-            BenchFileTarget.DOC -> when {
-                payload.filename.endsWith(".pdf", true) ||
-                    payload.mime.equals("application/pdf", true) -> "pdf-input"
-                payload.filename.endsWith(".docx", true) ||
-                    payload.mime.equals("application/vnd.openxmlformats-officedocument.wordprocessingml.document", true) ->
-                    "docx-to-pdf-input"
-                else -> "file-input"
-            }
         }
         val extensionMime = if (payload.target == BenchFileTarget.CODE) {
             when (payload.filename.substringAfterLast('.', "").lowercase()) {
@@ -217,29 +211,12 @@ object IncomingBenchFiles {
                 const bytes = new Uint8Array(decoded.length);
                 for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
                 const file = new File([bytes], ${JSONObject.quote(payload.filename)}, {type: ${JSONObject.quote(safeMime)}});
-                // Docbench v1 accepts a File in its canonical Files workspace.
-                // Older pinned portable builds use the legacy input controls below.
-                const docbench = window.DocBenchFiles;
-                // Files-first builds must never fall back to a hidden legacy editor.
-                if (${payload.target == BenchFileTarget.DOC} && (
-                    ${requireFilesIngress} || docbench !== undefined ||
-                    document.getElementById('files-workspace')
-                )) {
-                    if (docbench?.version !== 1 || typeof docbench.importFile !== 'function') return false;
-                    try { return docbench.importFile(file)?.ok === true; }
-                    catch (_) { return false; }
-                }
                 const input = document.getElementById(${JSONObject.quote(inputId)});
                 if (!input || typeof DataTransfer === 'undefined') return false;
                 const transfer = new DataTransfer();
                 transfer.items.add(file);
                 if (${JSONObject.quote(inputId)} === "fileInput") {
                     document.querySelector('[data-tab="scan"]')?.click();
-                } else if (${JSONObject.quote(inputId)} === "file-input") {
-                    document.getElementById("document-tab")?.click();
-                } else if (${JSONObject.quote(inputId)} === "pdf-input" ||
-                           ${JSONObject.quote(inputId)} === "docx-to-pdf-input") {
-                    document.getElementById("pdf-tab")?.click();
                 }
                 input.files = transfer.files;
                 input.dispatchEvent(new Event("change", {bubbles: true}));

@@ -149,7 +149,7 @@ private class BenchDelivery {
         dispatchedFileId = incoming.id
         scope.launch {
             val script = withContext(Dispatchers.Default) {
-                IncomingBenchFiles.importJavascript(incoming, requireFilesIngress = !page.offline)
+                IncomingBenchFiles.importJavascript(incoming)
             }
             if (!isCurrent(incoming.id)) return@launch
             if (!page.trusts(view.url) || view.progress < 100) {

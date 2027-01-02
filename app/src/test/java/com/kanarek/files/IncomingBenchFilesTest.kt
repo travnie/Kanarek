@@ -1,7 +1,9 @@
 package com.kanarek.files
 
+import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,14 +13,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class IncomingBenchFilesTest {
-    @Test fun imagesCanAlsoOpenInOnlineDocbench() {
+    @Test fun imagesKeepCodebenchAndPlaylistsKeepStreambench() {
         val photo = IncomingBenchFile(1L, null, "photo.png", "image/png", 4L, BenchFileTarget.CODE)
-        assertEquals(listOf(BenchFileTarget.CODE, BenchFileTarget.DOC), IncomingBenchFiles.destinations(photo))
-    }
-
-    @Test fun playlistsKeepTheirDocbenchAlternative() {
         val playlist = IncomingBenchFile(2L, null, "list.m3u", "text/plain", 4L, BenchFileTarget.STREAM)
-        assertEquals(listOf(BenchFileTarget.STREAM, BenchFileTarget.DOC), IncomingBenchFiles.destinations(playlist))
+        assertEquals(listOf(BenchFileTarget.CODE), IncomingBenchFiles.destinations(photo))
+        assertEquals(listOf(BenchFileTarget.STREAM), IncomingBenchFiles.destinations(playlist))
     }
 
     @Test fun imageNamesRouteToCodebench() {
@@ -32,32 +31,24 @@ class IncomingBenchFilesTest {
         assertEquals(BenchFileTarget.STREAM, IncomingBenchFiles.classify("list.bin", "audio/x-mpegurl"))
     }
 
-    @Test fun formatsNotParsedByStreambenchStayRawDocuments() {
-        assertEquals(BenchFileTarget.DOC, IncomingBenchFiles.classify("radio.pls", "text/plain"))
-        assertEquals(BenchFileTarget.DOC, IncomingBenchFiles.classify("channels.xspf", "application/xml"))
-    }
-
-    @Test fun documentsRouteToDocbench() {
-        for (filename in listOf("script.sh", ".env", "notes.md", "data.json", "book.pdf", "draft.docx")) {
-            assertEquals(BenchFileTarget.DOC, IncomingBenchFiles.classify(filename, "application/octet-stream"))
+    @Test fun generalFilesHaveNoWebBenchDestination() {
+        for (name in listOf("script.sh", ".env", "notes.md", "data.json", "book.pdf", "draft.docx",
+            "archive.zip", "recording.flac", "sample.ogg", "slides.pptx", "radio.pls", "channels.xspf")) {
+            val target = IncomingBenchFiles.classify(name, "application/octet-stream")
+            assertNull(target)
+            assertTrue(IncomingBenchFiles.destinations(
+                IncomingBenchFile(3L, null, name, "application/octet-stream", 4L, target),
+            ).isEmpty())
         }
     }
 
-    @Test fun docbenchScriptPrefersCanonicalFilesIngress() {
-        val script = IncomingBenchFiles.importJavascript(
-            PreparedBenchFile(1L, "archive.zip", "application/zip", byteArrayOf(1, 2), BenchFileTarget.DOC),
-        )
-        org.junit.Assert.assertTrue(script.contains("window.DocBenchFiles"))
-        assertTrue(script.contains("docbench?.version !== 1"))
-        assertTrue(script.contains("document.getElementById('files-workspace')"))
-        org.junit.Assert.assertTrue(script.contains("return docbench.importFile(file)?.ok === true;"))
-        val apiCall = script.indexOf("return docbench.importFile(file)")
-        val legacyInput = script.indexOf("const input = document.getElementById(")
-        org.junit.Assert.assertTrue(apiCall >= 0 && legacyInput > apiCall)
-        org.junit.Assert.assertTrue(script.contains("document-tab"))
-        org.junit.Assert.assertTrue(script.contains("input.files = transfer.files;"))
-        org.junit.Assert.assertTrue(script.contains("input.dispatchEvent(new Event(\"change\""))
-        org.junit.Assert.assertTrue(script.contains("DataTransfer"))
+    @Test fun xmlKeepsStreambenchOptionAndMultipleAttachmentsStayNative() {
+        val xml = IncomingBenchFile(4L, null, "guide.xml", "application/xml", 4L, null)
+        assertEquals(listOf(BenchFileTarget.STREAM), IncomingBenchFiles.destinations(xml))
+        val uris = listOf(Uri.parse("content://files/1"), Uri.parse("content://files/2"))
+        val multiple = IncomingBenchFile(5L, uris.first(), "code.png", "image/png", 4L,
+            BenchFileTarget.CODE, attachmentUris = uris)
+        assertTrue(IncomingBenchFiles.destinations(multiple).isEmpty())
     }
 
     @Test fun nativeRoutePreservesCodebenchAndPlaylistInputs() {
@@ -67,28 +58,16 @@ class IncomingBenchFilesTest {
         val playlist = IncomingBenchFiles.importJavascript(
             PreparedBenchFile(3L, "radio.m3u", "text/plain", byteArrayOf(4), BenchFileTarget.STREAM),
         )
-        org.junit.Assert.assertTrue(image.contains("const input = document.getElementById(\"fileInput\")"))
-        org.junit.Assert.assertTrue(playlist.contains("const input = document.getElementById(\"playlistFile\")"))
-        assertTrue(image.contains("if (false && ("))
-        assertTrue(playlist.contains("if (false && ("))
-    }
-    @Test fun hostedDocbenchRequiresReadyV1BeforeLegacyDispatch() {
-        val script = IncomingBenchFiles.importJavascript(
-            PreparedBenchFile(4L, "notes.md", "text/markdown", byteArrayOf(1), BenchFileTarget.DOC),
-            requireFilesIngress = true,
+        val epg = IncomingBenchFiles.importJavascript(
+            PreparedBenchFile(4L, "guide.xml", "application/xml", byteArrayOf(5), BenchFileTarget.STREAM),
         )
-        val entry = script.indexOf("if (true && (")
-        val mustUseV1 = script.indexOf("docbench?.version !== 1")
-        val deny = script.indexOf("return false", mustUseV1)
-        val legacy = script.indexOf("const input = document.getElementById(")
-        assertTrue(entry >= 0 && mustUseV1 > entry && deny > mustUseV1 && legacy > deny)
-        assertTrue(script.contains("typeof docbench.importFile !== 'function'"))
-    }
-
-    @Test fun fileWorkbenchFormatsDefaultToDocbench() {
-        for (name in listOf("archive.zip", "recording.flac", "sample.ogg", "slides.pptx")) {
-            assertEquals(BenchFileTarget.DOC, IncomingBenchFiles.classify(name, "application/octet-stream"))
+        assertTrue(image.contains("const input = document.getElementById(\"fileInput\")"))
+        assertTrue(playlist.contains("const input = document.getElementById(\"playlistFile\")"))
+        assertTrue(epg.contains("const input = document.getElementById(\"epgFile\")"))
+        for (script in listOf(image, playlist, epg)) {
+            assertFalse(script.contains("DocBenchFiles"))
+            assertTrue(script.contains("input.files = transfer.files;"))
+            assertTrue(script.contains("input.dispatchEvent(new Event(\"change\""))
         }
     }
-
 }

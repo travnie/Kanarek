@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tap the Docbench tile, not the Tools introduction, from UIAutomator."""
+"""Tap a named Tools tile, not the introduction, from UIAutomator."""
 
 import re
 import subprocess
@@ -15,20 +15,20 @@ def bounds(node: ET.Element) -> tuple[int, int, int, int]:
     return values
 
 
-def docbench_tap_coordinates(xml_path: str) -> tuple[int, int]:
+def tool_tap_coordinates(xml_path: str, label: str) -> tuple[int, int]:
     root = ET.parse(xml_path).getroot()
     for node in root.iter("node"):
         # Compose may merge card semantics into newline- or comma-separated text.
-        # The introduction mentions Docbench but never starts with its tile label.
+        # Intro copy does not start with the tile label.
         labels = [node.get("text", ""), node.get("content-desc", "")]
-        if not any(re.match(r"^Docbench(?:$|[\n,])", label) for label in labels):
+        if not any(re.match(rf"^{re.escape(label)}(?:$|[\n,])", node_label) for node_label in labels):
             continue
         try:
             left, top, right, bottom = bounds(node)
             return (left + right) // 2, (top + bottom) // 2
         except ValueError:
             continue
-    raise ValueError("Docbench tile not visible")
+    raise ValueError(f"{label} tile not visible")
 
 
 def refresh_dump(xml_path: str) -> None:
@@ -44,18 +44,22 @@ def refresh_dump(xml_path: str) -> None:
     raise RuntimeError("could not refresh Tools UI dump")
 
 
-def tap_docbench(xml_path: str) -> None:
-    # The new native Files card can push Docbench below the viewport.
+def tap_tool(xml_path: str, label: str) -> None:
+    # A tile may be below the viewport.
     for attempt in range(4):
         try:
-            x, y = docbench_tap_coordinates(xml_path)
+            x, y = tool_tap_coordinates(xml_path, label)
             subprocess.run(["adb", "shell", "input", "tap", str(x), str(y)], check=True)
             return
         except ValueError:
             if attempt == 3:
                 raise
             root = ET.parse(xml_path).getroot()
-            left, top, right, bottom = bounds(next(root.iter("node")))
+            try:
+                left, top, right, bottom = bounds(next(root.iter("node")))
+            except (StopIteration, ValueError):
+                refresh_dump(xml_path)
+                continue
             x = str((left + right) // 2)
             height = bottom - top
             subprocess.run(
@@ -68,4 +72,4 @@ def tap_docbench(xml_path: str) -> None:
 
 
 if __name__ == "__main__":
-    tap_docbench(sys.argv[1])
+    tap_tool(sys.argv[1], sys.argv[2])

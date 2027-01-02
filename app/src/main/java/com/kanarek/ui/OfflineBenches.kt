@@ -8,7 +8,7 @@ import java.io.ByteArrayInputStream
 
 // One typed source of truth for the asset paths and their per-Bench origins.
 internal enum class BenchKind(val slug: String) {
-    CODE("codebench"), DOC("docbench"), STREAM("streambench"),
+    CODE("codebench"), STREAM("streambench"),
 }
 
 internal object OfflineBenches {

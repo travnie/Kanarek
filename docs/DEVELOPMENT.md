@@ -24,7 +24,7 @@ bash .github/scripts/stage-benches.sh
 ./gradlew assemblePlayDebug
 ```
 
-Script fetches a specific `travnie/twojstar` commit, builds all three portable pages, checks hashes. Generated `app/src/main/assets/benches/` files are ignored. Unstaged builds can open the hosted Benches but must not be described as offline-equipped.
+Script fetches a specific `travnie/twojstar` commit, builds Codebench and Streambench portable pages, checks hashes. Docbench stays upstream; the staging script removes its obsolete generated asset directory. Generated `app/src/main/assets/benches/` files are ignored. Unstaged builds can open the hosted Benches but must not be described as offline-equipped.
 
 ## Tests
 

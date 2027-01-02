@@ -86,13 +86,11 @@
     <string name="scan_tile_label">Scan code</string>
     <string name="tools_camera_permission_title" translatable="false">Allow camera for Codebench?</string>
     <string name="tools_camera_permission_message" translatable="false">Codebench is requesting video capture. Allow this request?</string>
-    <string name="tools_intro">Open the three Bench workshops inside Kanarek. This first integration uses their hosted versions; offline bundles and native exports are coming next.</string>
+    <string name="tools_intro">Inspect files locally or open Codebench and Streambench. Unbundled Benches require internet access.</string>
     <string name="tools_codebench_description">QR, barcodes and camera scanning</string>
-    <string name="tools_docbench_description">Documents, PDFs and text files</string>
     <string name="tools_streambench_description">Stream diagnostics and playlist workshop</string>
     <string name="tools_online_hint">Hosted preview · online only · save before leaving</string>
-    <string name="tools_offline_intro">Codebench, Docbench and Streambench are bundled in this APK. Online stream providers still need a network.</string>
-    <string name="tools_hybrid_hint">Codebench offline · Docbench / Streambench online · save before leaving</string>
+    <string name="tools_offline_intro">Inspect files locally. Codebench and Streambench are bundled; online stream providers still need a network.</string>
     <string name="tools_all_offline_hint">Offline Bench workshops · save your exports before leaving</string>
     <string name="tools_export_failed_title">Export failed</string>
     <string name="tools_export_failed">Could not export this file. The native export limit is 32 MB. Please try a smaller file or another location.</string>
@@ -213,9 +211,8 @@
     <string name="video_fullscreen_enter">Fullscreen</string>
     <string name="video_fullscreen_exit">Exit fullscreen</string>
     <string name="open_with_title">Open file with Kanarek</string>
-    <string name="open_with_privacy">Choose a Bench. Its hosted scripts will read the selected file in the WebView after your confirmation. Kanarek does not upload it. Hosted import is limited to 4 MB.</string>
-    <string name="open_with_offline_privacy">Choose a Bench. Bundled workshops process your file on-device; hosted ones use their web scripts. Streambench online features contact its backend. Import limit: 4 MB.</string>
-    <string name="open_with_docbench_online" translatable="false">Docbench (online)</string>
+    <string name="open_with_privacy">Files processes documents locally. A hosted Bench\'s scripts will read the selected file in the WebView after your confirmation. Kanarek does not upload it. Bench import is limited to 4 MB.</string>
+    <string name="open_with_offline_privacy">Files and bundled Benches process files on-device. Hosted Benches use their web scripts. Streambench online features contact its backend. Bench import limit: 4 MB.</string>
     <string name="open_with_cancel">Cancel</string>
     <string name="open_with_loading">Reading local file…</string>
     <string name="open_with_failed">Could not hand over this file. You can open it manually with the Bench file picker.</string>
