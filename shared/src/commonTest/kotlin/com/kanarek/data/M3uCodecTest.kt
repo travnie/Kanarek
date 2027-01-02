@@ -2,6 +2,7 @@ package com.kanarek.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Shared tests for M3U/M3U8 playlist import/export. */
@@ -322,5 +323,46 @@ class M3uCodecTest {
             )
         val parsed = M3uCodec.parse(M3uCodec.build(stations))
         assertEquals(stations.map { it.kind }, parsed.map { it.kind })
+    }
+
+    @Test
+    fun detectsHlsPlaylists() {
+        val hls =
+            """
+            #EXTM3U
+            #EXT-X-VERSION:3
+            #EXT-X-STREAM-INF:BANDWIDTH=1280000
+            https://x.com/low.m3u8
+            """.trimIndent()
+        assertTrue(M3uCodec.isHls(hls))
+        assertTrue(M3uCodec.isHls("#EXT-X-TARGETDURATION:10"))
+    }
+
+    @Test
+    fun hlsDetectionToleratesBomAndSurroundingWhitespace() {
+        val bom = 0xFEFF.toChar()
+        assertTrue(M3uCodec.isHls("$bom#EXT-X-ENDLIST"))
+        val tagOnSecondLine =
+            """
+            #EXTM3U
+            #EXT-X-VERSION:3
+            """.trimIndent()
+        assertTrue(M3uCodec.isHls("$bom$tagOnSecondLine"))
+        assertTrue(M3uCodec.isHls("   #EXT-X-PLAYLIST-TYPE:VOD   "))
+    }
+
+    @Test
+    fun regularPlaylistsAreNotHls() {
+        assertFalse(M3uCodec.isHls(""))
+        val m3u =
+            """
+            #EXTM3U
+            #EXTINF:-1,Radio Zet
+            https://x.com/zet.mp3
+            """.trimIndent()
+        assertFalse(M3uCodec.isHls(m3u))
+        assertFalse(M3uCodec.isHls("https://x.com/stream.mp3"))
+        val built = M3uCodec.build(listOf(Station(id = "1", name = "A", streamUrl = "https://x.com/a.m3u8")))
+        assertFalse(M3uCodec.isHls(built))
     }
 }
