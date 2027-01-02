@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,13 +48,17 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PlayerScreen(
     settings: SettingsStore,
-    bound: PlayerService?,
+    service: PlayerService?,
     isActive: Boolean,
     onMenu: () -> Unit,
+    onStreambench: () -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+
+    // Read through state: a picker result must see the binding made after recreation.
+    val bound by rememberUpdatedState(service)
 
     var playerState by remember { mutableStateOf(PlayerUiState()) }
     LaunchedEffect(bound) {
@@ -285,6 +290,7 @@ internal fun PlayerScreen(
                             uiState = uiState.copy(menuExpanded = false)
                         },
                         onSeedSamples = ::seedSamples,
+                        onStreambench = onStreambench,
                     ),
             )
         },

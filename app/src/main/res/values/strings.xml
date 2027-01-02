@@ -82,19 +82,11 @@
 
     <!-- Home / launcher -->
     <string name="home_news">News</string>
-    <string name="tools_title">Tools</string>
     <string name="scan_tile_label">Scan code</string>
     <string name="tools_camera_permission_title" translatable="false">Allow camera for Codebench?</string>
     <string name="tools_camera_permission_message" translatable="false">Codebench is requesting video capture. Allow this request?</string>
-    <string name="tools_intro">Inspect files locally or open Codebench and Streambench. Unbundled Benches require internet access.</string>
-    <string name="tools_codebench_description">QR, barcodes and camera scanning</string>
-    <string name="tools_streambench_description">Stream diagnostics and playlist workshop</string>
-    <string name="tools_online_hint">Hosted preview · online only · save before leaving</string>
-    <string name="tools_offline_intro">Inspect files locally. Codebench and Streambench are bundled; online stream providers still need a network.</string>
-    <string name="tools_all_offline_hint">Offline Bench workshops · save your exports before leaving</string>
     <string name="tools_export_failed_title">Export failed</string>
     <string name="tools_export_failed">Could not export this file. The native export limit is 32 MB. Please try a smaller file or another location.</string>
-    <string name="tools_offline_badge">Offline</string>
     <string name="tools_switch_online">Online</string>
     <string name="tools_switch_offline">Offline</string>
     <string name="tools_mode_offline">Mode: offline</string>
@@ -105,9 +97,8 @@
     <string name="tools_online_notice_title">Online mode unavailable</string>
     <string name="tools_online_unavailable">There is no working internet connection. Your offline Bench remains open.</string>
     <string name="tools_online_load_failed">The hosted Bench could not load in time. Returned to the offline version.</string>
-    <string name="tools_hosted_only_load_failed">The hosted Bench could not load. Return to tools and try again.</string>
-    <string name="tools_open">Open</string>
-    <string name="tools_back">Back to tools</string>
+    <string name="tools_hosted_only_load_failed">The hosted Bench could not load. Close it and try again.</string>
+    <string name="tools_back">Back</string>
     <string name="settings">Settings</string>
     <string name="menu">Menu</string>
     <string name="close_app">Close app</string>
@@ -220,7 +211,6 @@
     <string name="open_with_too_large">File is larger than 4 MB. Open it with the Bench file picker.</string>
     <string name="open_with_failed_title">File not imported</string>
     <string name="files_title">Files</string>
-    <string name="files_description">Inspect files locally, preview bytes and text, hash, save and share copies.</string>
     <string name="files_session">Session only. Files remain at their providers; expired access requires reopening. Shared text is not restored after recreation.</string>
     <string name="files_open">Open files</string>
     <string name="files_clear">Clear list</string>
@@ -245,4 +235,8 @@
     <string name="now_playing_live">Live</string>
     <string name="now_playing_paused">Paused</string>
     <string name="now_playing_open">Open Radio &amp; TV</string>
+    <string name="files_empty_title">Open your first file</string>
+    <string name="files_empty_privacy">Files stay where they are. Kanarek only sees the ones you pick.</string>
+    <string name="files_empty_share">You can also send a file to Kanarek with Share in another app.</string>
+    <string name="files_scan">Scan code</string>
 </resources>

@@ -152,7 +152,7 @@ internal fun rememberFilesWorkspace(): FilesWorkspace {
     }
 }
 
-private class FileOperations(
+internal class FileOperations(
     private val context: Context,
     private val workspace: FilesWorkspace,
     private val scope: CoroutineScope,
@@ -181,6 +181,8 @@ private class FileOperations(
     }
 
     suspend fun inspect(source: NativeFile?, revision: Int) {
+        // Coming back to the page must not redo the work, or drop a hash still being computed.
+        if (matches(source, revision) && (inspection != null || failure)) return
         hashJob?.cancel()
         inspectedSource = source
         inspectedRevision = revision
@@ -308,15 +310,28 @@ private class FileOperations(
             ?: "application/octet-stream"
 }
 
+/** Held by the home shell, so a copy or a hash keeps running while another page is open. */
 @Composable
-internal fun NativeFilesScreen(workspace: FilesWorkspace, modifier: Modifier, onExit: () -> Unit) {
+internal fun rememberFileOperations(workspace: FilesWorkspace): FileOperations {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val operations = remember(context, scope, workspace) { FileOperations(context, workspace, scope) }
+    return remember(context, scope, workspace) { FileOperations(context, workspace, scope) }
+}
+
+@Composable
+internal fun NativeFilesScreen(
+    workspace: FilesWorkspace,
+    operations: FileOperations,
+    isActive: Boolean,
+    modifier: Modifier,
+    onScan: () -> Unit,
+) {
+    val context = LocalContext.current
     val source = workspace.selected
     val loaded = operations.matches(source, workspace.revision)
     val inspection = operations.inspection.takeIf { loaded }
-    BackHandler { if (operations.running) operations.cancel() else onExit() }
+    // Only while there is something to cancel: as a neighbour page this must not swallow Back.
+    BackHandler(enabled = isActive && operations.running) { operations.cancel() }
 
     LaunchedEffect(source, workspace.revision) { operations.inspect(source, workspace.revision) }
     val sources = workspace.sources
@@ -338,14 +353,19 @@ internal fun NativeFilesScreen(workspace: FilesWorkspace, modifier: Modifier, on
         modifier = modifier.padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val openPicker = { operations.openPicker { picker.launch(arrayOf("*/*")) } }
         item {
-            Text(stringResource(R.string.files_session), style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = !operations.busy, onClick = {
-                    operations.openPicker { picker.launch(arrayOf("*/*")) }
-                }) { Text(stringResource(R.string.files_open)) }
-                TextButton(enabled = !operations.busy && workspace.sources.isNotEmpty(), onClick = workspace::clear) {
-                    Text(stringResource(R.string.files_clear))
+            if (sources.isEmpty()) {
+                FilesEmptyState(!operations.busy, openPicker, onScan, Modifier.fillParentMaxHeight(0.8f))
+            } else {
+                Text(stringResource(R.string.files_session), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = !operations.busy, onClick = openPicker) {
+                        Text(stringResource(R.string.files_open))
+                    }
+                    TextButton(enabled = !operations.busy, onClick = workspace::clear) {
+                        Text(stringResource(R.string.files_clear))
+                    }
                 }
             }
         }

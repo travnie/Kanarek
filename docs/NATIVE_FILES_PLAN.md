@@ -17,7 +17,7 @@ Inspected [main at 14269cb](https://github.com/travnie/Kanarek/commit/14269cbb0d
 
 ## Experience / capabilities
 
-Files entry inside Tools initially; evaluate dedicated top-level destination only when scope justifies it. One working set (recent/open, pinned, selected directory, jobs, outputs); compact list/detail on phone, two panes on wide screens; file action sheet driven by format/capabilities rather than a grid of editors. Search/sort/filter, multiselect, batch queue, status, undo where possible. Compose gestures, keyboard/DPAD, dynamic colors, large font, TalkBack, rotation, process recreation and predictive back. No silent discard of dirty editor buffers.
+Files is a top-level destination beside News and Radio & TV. One working set (recent/open, pinned, selected directory, jobs, outputs); compact list/detail on phone, two panes on wide screens; file action sheet driven by format/capabilities rather than a grid of editors. Search/sort/filter, multiselect, batch queue, status, undo where possible. Compose gestures, keyboard/DPAD, dynamic colors, large font, TalkBack, rotation, process recreation and predictive back. No silent discard of dirty editor buffers.
 
 | Family | First usable slice | Later spikes / depth |
 | --- | --- | --- |

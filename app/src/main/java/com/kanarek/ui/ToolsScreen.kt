@@ -5,26 +5,18 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +31,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -85,24 +76,20 @@ private fun hasHostedConnection(context: Context): Boolean = runCatching {
 
 internal enum class Bench(
     val label: String,
-    val summaryRes: Int,
     val url: String,
-    val icon: ImageVector,
     val kind: BenchKind,
 ) {
-    CODE("Codebench", R.string.tools_codebench_description, "https://codebench.travny.workers.dev", Icons.Filled.QrCodeScanner, BenchKind.CODE),
-    STREAM("Streambench", R.string.tools_streambench_description, "https://streambench.travny.workers.dev", Icons.Filled.Tv, BenchKind.STREAM),
+    CODE("Codebench", "https://codebench.travny.workers.dev", BenchKind.CODE),
+    STREAM("Streambench", "https://streambench.travny.workers.dev", BenchKind.STREAM),
 }
 
-private const val NATIVE_FILES = "FILES"
-
-private data class ModeFile(
+internal data class ModeFile(
     val source: IncomingBenchFile,
     val target: BenchFileTarget,
     val hosted: Boolean,
 )
 
-private class ToolsState(selectedState: MutableState<String?>, hostedState: MutableState<Boolean>) {
+internal class ToolsState(selectedState: MutableState<String?>, hostedState: MutableState<Boolean>) {
     var selectedKey by selectedState
     var useHosted by hostedState
     var openingFile by mutableStateOf(false)
@@ -117,10 +104,9 @@ private class ToolsState(selectedState: MutableState<String?>, hostedState: Muta
     var scanned by mutableStateOf<ScanPayload?>(null)
 
     val selected get() = Bench.entries.firstOrNull { it.name == selectedKey }
-    val filesSelected get() = selectedKey == NATIVE_FILES
 }
 
-private class ToolsActions(
+internal class ToolsActions(
     private val state: ToolsState,
     private val context: Context,
     private val scope: CoroutineScope,
@@ -134,13 +120,6 @@ private class ToolsActions(
         state.hostedLoading = state.useHosted
         state.modeNotice = null
         state.selectedKey = bench.name
-    }
-
-    fun selectFiles() {
-        state.selectedKey = NATIVE_FILES
-        state.useHosted = false
-        state.hostedLoading = false
-        state.modeNotice = null
     }
 
     fun selectScanBench() {
@@ -271,19 +250,70 @@ private class ToolsActions(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Codebench and Streambench, plus what arrives from "Open with". Held by the home shell, above the
+ * pages, so a Bench opens over whichever page asked for it and leaving it lands there again.
+ */
+internal class BenchHost(
+    private val state: ToolsState,
+    private val actions: ToolsActions,
+    val bundled: Map<Bench, Boolean>,
+) {
+    val isOpen get() = state.selected != null
+
+    fun open(bench: Bench) = actions.selectBench(bench)
+
+    fun close() = actions.exit()
+
+    fun fail(message: String) {
+        state.fileError = message
+    }
+
+    @Composable
+    fun Layer(pendingScanRequest: Int, onScanRequestConsumed: (Int) -> Unit) {
+        val selected = state.selected ?: return
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = { BenchTopBar(state, selected, bundled, actions::exit, actions::requestModeSwitch) },
+        ) { padding ->
+            BenchWebView(
+                bench = selected,
+                useHosted = state.useHosted,
+                pendingScanRequest = pendingScanRequest,
+                onScanRequestConsumed = onScanRequestConsumed,
+                modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
+                onExit = actions::exit,
+                onScan = { state.scanned = it },
+                onHostedLoaded = actions::hostedLoaded,
+                onHostedFailed = actions::hostedFailed,
+                incomingFile = state.preparedFile?.takeIf { it.target.name == selected.name },
+                onFileImported = actions::imported,
+            )
+        }
+    }
+
+    /** [showIncoming] is false on pages where an "Open with" dialog would come out of nowhere. */
+    @Composable
+    fun Dialogs(
+        showIncoming: Boolean,
+        inboundFile: IncomingBenchFile?,
+        onFileHandled: (Long) -> Unit,
+        onNativeFiles: (IncomingBenchFile) -> Unit,
+    ) {
+        ToolsDialogs(
+            state, actions, state.selected, showIncoming, inboundFile, bundled, onFileHandled, onNativeFiles,
+        )
+    }
+}
+
 @Composable
-internal fun ToolsScreen(
-    onMenu: () -> Unit,
-    isActive: Boolean,
+internal fun rememberBenchHost(
     pendingScanRequest: Int,
-    onScanRequestConsumed: (Int) -> Unit,
     inboundFile: IncomingBenchFile?,
     onFileHandled: (Long) -> Unit,
-    workspace: FilesWorkspace,
-) {
+): BenchHost {
     val context = LocalContext.current
-    val bundledBenches = remember(context) {
+    val bundled = remember(context) {
         Bench.entries.associateWith { OfflineBenches.isBundled(context, it.kind) }
     }
     val selectedState = rememberSaveable { mutableStateOf<String?>(null) }
@@ -295,43 +325,8 @@ internal fun ToolsScreen(
         stringResource(R.string.open_with_too_large),
         onFileHandled,
     )
-    val selected = state.selected
-    val limitMessage = stringResource(R.string.files_limit)
-
-    ToolsEffects(state, actions, selected, isActive, pendingScanRequest, inboundFile)
-    Scaffold(
-        topBar = { BenchTopBar(state, selected, bundledBenches, onMenu, actions::exit, actions::requestModeSwitch) },
-    ) { padding ->
-        val modifier = Modifier.fillMaxSize().padding(padding)
-        if (state.filesSelected) {
-            if (isActive) NativeFilesScreen(workspace, modifier, actions::exit)
-        } else if (selected == null) {
-            BenchList(bundledBenches, modifier, actions::selectBench, actions::selectFiles)
-        } else if (isActive) {
-            BenchWebView(
-                bench = selected,
-                useHosted = state.useHosted,
-                pendingScanRequest = pendingScanRequest,
-                onScanRequestConsumed = onScanRequestConsumed,
-                modifier = modifier,
-                onExit = actions::exit,
-                onScan = { state.scanned = it },
-                onHostedLoaded = actions::hostedLoaded,
-                onHostedFailed = actions::hostedFailed,
-                incomingFile = state.preparedFile?.takeIf { it.target.name == selected.name },
-                onFileImported = actions::imported,
-            )
-        }
-    }
-    ToolsDialogs(state, actions, selected, isActive, inboundFile, bundledBenches, onFileHandled) { source ->
-        if (workspace.add(source)) {
-            actions.selectFiles()
-            onFileHandled(source.id)
-        } else {
-            state.fileError = limitMessage
-            onFileHandled(source.id)
-        }
-    }
+    ToolsEffects(state, actions, state.selected, pendingScanRequest, inboundFile)
+    return BenchHost(state, actions, bundled)
 }
 
 @Composable
@@ -339,12 +334,11 @@ private fun ToolsEffects(
     state: ToolsState,
     actions: ToolsActions,
     selected: Bench?,
-    isActive: Boolean,
     pendingScanRequest: Int,
     inboundFile: IncomingBenchFile?,
 ) {
-    LaunchedEffect(state.useHosted, state.hostedLoading, selected, isActive) {
-        if (isActive && selected != null && state.useHosted && state.hostedLoading) {
+    LaunchedEffect(state.useHosted, state.hostedLoading, selected) {
+        if (selected != null && state.useHosted && state.hostedLoading) {
             delay(15_000)
             if (state.useHosted && state.hostedLoading) actions.hostedFailed()
         }
@@ -363,27 +357,20 @@ private fun ToolsEffects(
 @Composable
 private fun BenchTopBar(
     state: ToolsState,
-    selected: Bench?,
+    selected: Bench,
     bundledBenches: Map<Bench, Boolean>,
-    onMenu: () -> Unit,
     onExit: () -> Unit,
     onSwitch: () -> Unit,
 ) {
     TopAppBar(
-        title = { Text(if (state.filesSelected) stringResource(R.string.files_title)
-            else selected?.label ?: stringResource(R.string.tools_title)) },
+        title = { Text(selected.label) },
         navigationIcon = {
-            IconButton(onClick = if (selected == null && !state.filesSelected) onMenu else onExit) {
-                Icon(
-                    if (selected == null && !state.filesSelected) Icons.Filled.Menu else Icons.Filled.ArrowBack,
-                    contentDescription = stringResource(
-                        if (selected == null && !state.filesSelected) R.string.menu else R.string.tools_back,
-                    ),
-                )
+            IconButton(onClick = onExit) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.tools_back))
             }
         },
         actions = {
-            if (selected != null && bundledBenches[selected] == true) {
+            if (bundledBenches[selected] == true) {
                 TextButton(
                     enabled = !state.openingFile && state.preparedFile == null,
                     onClick = onSwitch,
@@ -403,65 +390,11 @@ private fun BenchTopBar(
 }
 
 @Composable
-private fun BenchList(
-    bundledBenches: Map<Bench, Boolean>,
-    modifier: Modifier,
-    onSelect: (Bench) -> Unit,
-    onFiles: () -> Unit,
-) {
-    val allBundled = bundledBenches.values.all { it }
-    LazyColumn(
-        modifier = modifier.padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Text(
-                stringResource(if (allBundled) R.string.tools_offline_intro else R.string.tools_intro),
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-        }
-        item {
-            Text(
-                stringResource(if (allBundled) R.string.tools_all_offline_hint else R.string.tools_online_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
-        }
-        item {
-            ElevatedCard(onClick = onFiles, modifier = Modifier.fillMaxWidth()) {
-                ListItem(
-                    leadingContent = { Icon(Icons.Filled.Description, contentDescription = null) },
-                    headlineContent = { Text(stringResource(R.string.files_title)) },
-                    supportingContent = { Text(stringResource(R.string.files_description)) },
-                    trailingContent = { Text(stringResource(R.string.tools_offline_badge)) },
-                )
-            }
-        }
-        items(Bench.entries) { bench ->
-            ElevatedCard(onClick = { onSelect(bench) }, modifier = Modifier.fillMaxWidth()) {
-                ListItem(
-                    leadingContent = { Icon(bench.icon, contentDescription = null) },
-                    headlineContent = { Text(bench.label) },
-                    supportingContent = { Text(stringResource(bench.summaryRes)) },
-                    trailingContent = {
-                        Text(stringResource(
-                            if (bundledBenches[bench] == true) R.string.tools_offline_badge
-                            else R.string.tools_open,
-                        ))
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ToolsDialogs(
     state: ToolsState,
     actions: ToolsActions,
     selected: Bench?,
-    isActive: Boolean,
+    showIncoming: Boolean,
     inboundFile: IncomingBenchFile?,
     bundledBenches: Map<Bench, Boolean>,
     onFileHandled: (Long) -> Unit,
@@ -491,7 +424,7 @@ private fun ToolsDialogs(
             R.string.close,
         ) { state.modeNotice = null }
     }
-    if (!isActive) return
+    if (!showIncoming) return
     inboundFile?.takeIf { it.id != state.processingFileId }?.let { source ->
         BenchIncomingDialog(source, bundledBenches, onFileHandled, actions::selectFileTarget, onNativeFiles)
     }

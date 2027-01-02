@@ -18,8 +18,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Radio
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -57,7 +57,10 @@ import com.kanarek.ui.NowPlayingBar
 import com.kanarek.ui.PlayerScreen
 import com.kanarek.ui.rememberPlayerService
 import com.kanarek.ui.ReaderScreen
-import com.kanarek.ui.ToolsScreen
+import com.kanarek.ui.Bench
+import com.kanarek.ui.FilesPage
+import com.kanarek.ui.rememberBenchHost
+import com.kanarek.ui.rememberFileOperations
 import com.kanarek.ui.rememberFilesWorkspace
 import com.kanarek.ui.theme.KanarekTheme
 import kotlinx.coroutines.launch
@@ -107,8 +110,8 @@ class HomeActivity : ComponentActivity() {
                     val index = queuedFiles.indexOfFirst { it.id > parsed.id }
                     if (index < 0) queuedFiles.addLast(parsed) else queuedFiles.add(index, parsed)
                 }
-                visiblePage = PAGE_TOOLS
-                requestedPage.intValue = PAGE_TOOLS
+                visiblePage = PAGE_FILES
+                requestedPage.intValue = PAGE_FILES
             } finally {
                 parsingShares--
             }
@@ -119,7 +122,7 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestedPage.intValue = (savedInstanceState?.takeIf { it.containsKey(STATE_PAGE) }?.getInt(STATE_PAGE)
-            ?: intent?.getIntExtra(EXTRA_PAGE, PAGE_READER) ?: PAGE_READER).coerceIn(PAGE_READER, PAGE_TOOLS)
+            ?: intent?.getIntExtra(EXTRA_PAGE, PAGE_READER) ?: PAGE_READER).coerceIn(PAGE_READER, PAGE_FILES)
         visiblePage = requestedPage.intValue
         if (savedInstanceState?.getBoolean(STATE_PENDING_SHARES) == true) {
             android.widget.Toast.makeText(this, R.string.files_pending_shares, android.widget.Toast.LENGTH_LONG).show()
@@ -162,6 +165,7 @@ class HomeActivity : ComponentActivity() {
                     onScanRequestConsumed = { id ->
                         if (id > consumedScanRequest.intValue) consumedScanRequest.intValue = id
                     },
+                    onScanRequested = { scanRequest.intValue++ },
                     // Playback outlives the screens; "Close app" is the one exit that ends it.
                     onCloseApp = {
                         val close = Intent(this, PlayerService::class.java).setAction(PlayerService.ACTION_CLOSE)
@@ -185,7 +189,7 @@ class HomeActivity : ComponentActivity() {
     // singleTop: a player-widget tap while the app is already open lands here, not in onCreate.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        requestedPage.intValue = intent.getIntExtra(EXTRA_PAGE, requestedPage.intValue).coerceIn(PAGE_READER, PAGE_TOOLS)
+        requestedPage.intValue = intent.getIntExtra(EXTRA_PAGE, requestedPage.intValue).coerceIn(PAGE_READER, PAGE_FILES)
         if (intent.hasExtra(EXTRA_PAGE)) {
             visiblePage = requestedPage.intValue
             pageRequests.intValue++
@@ -204,15 +208,11 @@ class HomeActivity : ComponentActivity() {
         const val EXTRA_SCAN_TOKEN = "com.kanarek.extra.SCAN_TOKEN"
         const val PAGE_READER = 0
         const val PAGE_PLAYER = 1
-        const val PAGE_TOOLS = 2
+        const val PAGE_FILES = 2
     }
 }
 
 private const val PAGE_COUNT = 3
-
-// Embedded WebViews need to own both horizontal and vertical drag gestures.
-// Page switching stays available through the bottom navigation and drawer.
-internal fun homePagerSwipeEnabled(page: Int): Boolean = page != HomeActivity.PAGE_TOOLS
 
 @Composable
 private fun HomeShell(
@@ -224,6 +224,7 @@ private fun HomeShell(
     onPageChanged: (Int) -> Unit,
     pendingScanRequest: Int,
     onScanRequestConsumed: (Int) -> Unit,
+    onScanRequested: () -> Unit,
     inboundFile: IncomingBenchFile?,
     onFileHandled: (Long) -> Unit,
     onCloseApp: () -> Unit,
@@ -233,12 +234,21 @@ private fun HomeShell(
     val pagerState = rememberPagerState(initialPage = requestedPage) { PAGE_COUNT }
     val workspace = rememberFilesWorkspace()
     val playerService = rememberPlayerService()
+    val operations = rememberFileOperations(workspace)
+    val benches = rememberBenchHost(pendingScanRequest, inboundFile, onFileHandled)
+    val limitMessage = stringResource(R.string.files_limit)
     LaunchedEffect(pagerState.currentPage) { onPageChanged(pagerState.currentPage) }
 
     // External page requests (widget deep-link via onNewIntent) steer the pager.
     LaunchedEffect(requestedPage, pageRequest, pendingScanRequest, inboundFile?.id) {
-        // A second Tile tap may target Tools while requestedPage already equals PAGE_TOOLS.
+        // A second Tile tap may target Files while requestedPage already equals PAGE_FILES.
         if (pagerState.currentPage != requestedPage) pagerState.animateScrollToPage(requestedPage)
+    }
+
+    // A notification or widget asks for a page: uncover it. The scan tile asks for Files and
+    // wants Codebench on top, so that request leaves an open Bench alone.
+    LaunchedEffect(pageRequest) {
+        if (pageRequest > 0 && requestedPage != HomeActivity.PAGE_FILES && benches.isOpen) benches.close()
     }
 
     fun goTo(page: Int) {
@@ -276,10 +286,10 @@ private fun HomeShell(
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
                 NavigationDrawerItem(
-                    icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tools_title)) },
-                    selected = pagerState.currentPage == HomeActivity.PAGE_TOOLS,
-                    onClick = { goTo(HomeActivity.PAGE_TOOLS) },
+                    icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                    label = { Text(stringResource(R.string.files_title)) },
+                    selected = pagerState.currentPage == HomeActivity.PAGE_FILES,
+                    onClick = { goTo(HomeActivity.PAGE_FILES) },
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -347,10 +357,10 @@ private fun HomeShell(
                             label = { Text(stringResource(R.string.player_title)) },
                         )
                         NavigationBarItem(
-                            selected = pagerState.currentPage == HomeActivity.PAGE_TOOLS,
-                            onClick = { goTo(HomeActivity.PAGE_TOOLS) },
-                            icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-                            label = { Text(stringResource(R.string.tools_title)) },
+                            selected = pagerState.currentPage == HomeActivity.PAGE_FILES,
+                            onClick = { goTo(HomeActivity.PAGE_FILES) },
+                            icon = { Icon(Icons.Filled.Folder, contentDescription = null) },
+                            label = { Text(stringResource(R.string.files_title)) },
                         )
                     }
                 }
@@ -358,7 +368,6 @@ private fun HomeShell(
         ) { padding ->
             HorizontalPager(
                 state = pagerState,
-                userScrollEnabled = homePagerSwipeEnabled(pagerState.currentPage),
                 // Keep the neighbour page alive so the player's service binding (and the
                 // reader's loaded stories) survive swiping away and back.
                 beyondViewportPageCount = 1,
@@ -381,22 +390,38 @@ private fun HomeShell(
                     HomeActivity.PAGE_PLAYER ->
                         PlayerScreen(
                             settings = settings,
-                            bound = playerService,
+                            service = playerService,
                             isActive = pagerState.currentPage == HomeActivity.PAGE_PLAYER,
                             onMenu = openMenu,
+                            onStreambench = { benches.open(Bench.STREAM) },
                         )
-                    HomeActivity.PAGE_TOOLS ->
-                        ToolsScreen(
-                            onMenu = openMenu,
-                            isActive = pagerState.currentPage == HomeActivity.PAGE_TOOLS,
-                            pendingScanRequest = pendingScanRequest,
-                            onScanRequestConsumed = onScanRequestConsumed,
-                            inboundFile = inboundFile,
-                            onFileHandled = onFileHandled,
+                    HomeActivity.PAGE_FILES ->
+                        FilesPage(
                             workspace = workspace,
+                            operations = operations,
+                            isActive = pagerState.currentPage == HomeActivity.PAGE_FILES && !benches.isOpen,
+                            onMenu = openMenu,
+                            onCodebench = { benches.open(Bench.CODE) },
+                            onScan = onScanRequested,
                         )
                 }
             }
         }
+    }
+
+    // Composed after the pages, so its Back handling wins over theirs.
+    benches.Layer(pendingScanRequest, onScanRequestConsumed)
+    benches.Dialogs(
+        showIncoming = pagerState.currentPage == HomeActivity.PAGE_FILES || benches.isOpen,
+        inboundFile = inboundFile,
+        onFileHandled = onFileHandled,
+    ) { source ->
+        if (workspace.add(source)) {
+            if (benches.isOpen) benches.close()
+            goTo(HomeActivity.PAGE_FILES)
+        } else {
+            benches.fail(limitMessage)
+        }
+        onFileHandled(source.id)
     }
 }
