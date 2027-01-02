@@ -17,17 +17,6 @@ internal data class FileEntry(
     val type get() = FileTypes.of(name, mime)
 }
 
-internal enum class FileFilter(val category: FileCategory?) {
-    ALL(null),
-    DOCUMENTS(FileCategory.DOCUMENT),
-    MEDIA(FileCategory.MEDIA),
-    ARCHIVES(FileCategory.ARCHIVE),
-}
-
-internal data class FileGroups(val today: List<FileEntry>, val earlier: List<FileEntry>) {
-    val isEmpty get() = today.isEmpty() && earlier.isEmpty()
-}
-
 internal object FileEntries {
     fun key(source: NativeFile): String = source.uri?.toString() ?: "shared-text:${source.inlineId}"
 
@@ -37,7 +26,7 @@ internal object FileEntries {
         // What the provider says now beats what was saved; a silent provider keeps the saved one.
         listing?.name ?: saved?.name,
         listing?.size ?: saved?.size ?: source.inlineText?.encodeToByteArray()?.size?.toLong(),
-        saved?.mime ?: source.inlineText?.let { "text/plain" },
+        listing?.mime ?: saved?.mime ?: source.inlineText?.let { "text/plain" },
         saved?.openedAt,
     )
 
@@ -55,12 +44,9 @@ internal object FileEntries {
         }
     }
 
-    fun group(entries: List<FileEntry>, filter: FileFilter, now: Long, zone: ZoneId): FileGroups {
+    fun group(entries: List<FileEntry>, filter: FileFilter, now: Long, zone: ZoneId): FileGroups<FileEntry> {
         val midnight = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
             .atStartOfDay(zone).toInstant().toEpochMilli()
-        val (today, earlier) = entries
-            .filter { filter.category == null || it.type.category == filter.category }
-            .partition { it.openedAt == null || it.openedAt >= midnight }
-        return FileGroups(today, earlier)
+        return groupFiles(entries, filter, midnight, FileEntry::type, FileEntry::openedAt)
     }
 }

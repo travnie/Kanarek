@@ -1,5 +1,7 @@
 package com.kanarek.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,7 +50,10 @@ import com.kanarek.R
 import com.kanarek.files.FileEntries
 import com.kanarek.files.FileFilter
 import com.kanarek.files.FileListings
+import com.kanarek.files.FileType
+import com.kanarek.files.NativeFile
 import com.kanarek.files.NativeFiles
+import com.kanarek.files.RecentFile
 import com.kanarek.files.RecentFiles
 import java.time.ZoneId
 
@@ -73,38 +78,32 @@ internal fun FilesPage(
     val entries = FileEntries.merge(workspace.sources, history, workspace.listings)
         .filterNot { it.key in workspace.hidden || it.key in workspace.forgotten }
     val sources = entries.map { it.source }
-    // Keyed on the files alone: an arriving answer must not restart the other queries.
-    LaunchedEffect(sources, workspace.reopened) {
+    // Not keyed on the answers: one arriving must not restart the other queries. Coming back to
+    // the page asks again about what stayed unanswered.
+    LaunchedEffect(sources, workspace.reopened, isActive) {
         // A stuck query can outlive the screen; keep the Activity out of it.
         val resolver = context.applicationContext.contentResolver
-        val unknown = entries.filter { it.name == null || it.size == null }.map { it.source }
+        val unknown = entries
+            .filter { it.name == null || it.size == null || (it.mime == null && it.type == FileType.OTHER) }
+            .map { it.source }
         FileListings.load(
             unknown.filterNot { it in workspace.listings },
-            { uri, signal -> NativeFiles.openable(resolver, uri, signal) },
+            { uri, signal ->
+                NativeFiles.openable(resolver, uri, signal)
+                    .copy(mime = runCatching { resolver.getType(uri) }.getOrNull()?.take(100))
+            },
         ) { file, listing ->
             workspace.listings[file] = listing
             val uri = file.uri
-            if (uri != null) RecentFiles.post(context) { describe(uri, listing.name, listing.size) }
+            if (uri != null) RecentFiles.post(context) { describe(uri, listing.name, listing.size, listing.mime) }
         }
     }
 
     val source = workspace.selected
     LaunchedEffect(source, workspace.revision) { operations.inspect(source, workspace.revision) }
-    val loaded = operations.matches(source, workspace.revision)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), operations::receiveFiles)
     val save = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult(), operations::receiveSave)
-    // Points a file that no longer opens at its new place; the old entry goes once that worked.
-    val replacement = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val old = workspace.selected?.uri
-        if (uri != null) {
-            operations.receiveFiles(listOf(uri))
-            if (old != null && old != uri && workspace.selected?.uri == uri) {
-                workspace.drop(old)
-                RecentFiles.post(context) { remove(old) }
-            }
-        }
-    }
     val openPicker = { operations.openPicker { picker.launch(arrayOf("*/*")) } }
 
     // Only while there is something to close: as a neighbour page this must not swallow Back.
@@ -142,34 +141,7 @@ internal fun FilesPage(
     val listState = rememberLazyListState()
 
     if (source != null) {
-        val saved = history.firstOrNull { it.uri == source.uri }
-        val entry = FileEntries.entry(source, saved, workspace.listings[source])
-        val info = operations.inspection.takeIf { loaded }
-        // The same name on the screen, in the share sheet and on a saved copy.
-        val named = info?.let { found ->
-            entry.name?.let { found.copy(metadata = found.metadata.copy(name = it)) } ?: found
-        }
-        FileScreen(
-            FileScreenState(
-                entry = entry,
-                info = named,
-                failed = loaded && operations.failure,
-                hash = operations.hash.takeIf { loaded },
-                busy = operations.busy,
-                message = operations.message,
-                canShare = source.uri != null || (source.inlineText?.length ?: 0) <= 64 * 1024,
-            ),
-            FileScreenActions(
-                back = workspace::close,
-                remove = { workspace.hide(listOf(entry.key)) },
-                share = { named?.let { operations.share(source, it) } },
-                save = { named?.let { info -> operations.requestSave(source, info) { save.launch(it) } } },
-                hash = { operations.computeHash(source) },
-                retry = { workspace.select(source) },
-                pickAgain = { operations.openPicker { replacement.launch(arrayOf("*/*")) } },
-            ),
-            status = status,
-        )
+        OpenFile(workspace, operations, source, history, snackbar, { save.launch(it) }, status)
         return
     }
 
@@ -182,12 +154,10 @@ internal fun FilesPage(
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         if (entries.isNotEmpty()) {
-            val now = System.currentTimeMillis()
             FilesList(
-                groups = FileEntries.group(entries, filter, now, ZoneId.systemDefault()),
+                groups = FileEntries.group(entries, filter, System.currentTimeMillis(), ZoneId.systemDefault()),
                 filter = filter,
                 onFilter = { filter = it },
-                now = now,
                 busy = operations.busy,
                 onOpen = { entry ->
                     val uri = entry.source.uri
@@ -207,9 +177,83 @@ internal fun FilesPage(
                 },
             )
         } else if (historyLoaded) {
-            FilesEmptyState(!operations.busy, openPicker, onScan, modifier)
+            Column(modifier) {
+                // A refused pick has nowhere else to say why.
+                operations.message?.let {
+                    Text(stringResource(it), Modifier.padding(horizontal = 16.dp))
+                }
+                status()
+                FilesEmptyState(!operations.busy, openPicker, onScan, Modifier.weight(1f))
+            }
         }
     }
+}
+
+/** The file screen for [source], including pointing a file that no longer opens at its new place. */
+@Composable
+private fun OpenFile(
+    workspace: FilesWorkspace,
+    operations: FileOperations,
+    source: NativeFile,
+    history: List<RecentFile>,
+    snackbar: SnackbarHostState,
+    launchSave: (Intent) -> Unit,
+    status: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val loaded = operations.matches(source, workspace.revision)
+    // The old entry and the one picked instead of it, until the new one has actually opened.
+    var replaced by rememberSaveable { mutableStateOf<String?>(null) }
+    var replacedBy by rememberSaveable { mutableStateOf<String?>(null) }
+    val replacement = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val old = workspace.selected?.uri
+        if (uri != null) {
+            operations.receiveFiles(listOf(uri))
+            if (old != null && old != uri && workspace.selected?.uri == uri) {
+                replaced = old.toString()
+                replacedBy = uri.toString()
+            }
+        }
+    }
+    val read = loaded && operations.inspection != null
+    LaunchedEffect(source, read) {
+        val old = replaced
+        if (old != null && read && source.uri?.toString() == replacedBy) {
+            val gone = Uri.parse(old)
+            workspace.drop(gone)
+            RecentFiles.post(context) { remove(gone) }
+            replaced = null
+        }
+    }
+
+    val entry = FileEntries.entry(source, history.firstOrNull { it.uri == source.uri }, workspace.listings[source])
+    val info = operations.inspection.takeIf { loaded }
+    // The same name on the screen, in the share sheet and on a saved copy.
+    val named = info?.let { found ->
+        entry.name?.let { found.copy(metadata = found.metadata.copy(name = it)) } ?: found
+    }
+    FileScreen(
+        FileScreenState(
+            entry = entry,
+            info = named,
+            failed = loaded && operations.failure,
+            hash = operations.hash.takeIf { loaded },
+            busy = operations.busy,
+            message = operations.message,
+            canShare = source.uri != null || (source.inlineText?.length ?: 0) <= 64 * 1024,
+        ),
+        FileScreenActions(
+            back = workspace::close,
+            remove = { workspace.hide(listOf(entry.key)) },
+            share = { named?.let { operations.share(source, it) } },
+            save = { named?.let { found -> operations.requestSave(source, found, launchSave) } },
+            hash = { operations.computeHash(source) },
+            retry = { workspace.select(source) },
+            pickAgain = { operations.openPicker { replacement.launch(arrayOf("*/*")) } },
+        ),
+        snackbar = snackbar,
+        status = status,
+    )
 }
 
 /** The list page around its content: title, scanner, Undo and the button that opens more. */

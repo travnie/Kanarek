@@ -254,7 +254,8 @@ internal class FileOperations(
         val uri = source.uri ?: return
         val meta = result.metadata
         val name = meta.name.takeIf { it != NativeFiles.UNNAMED }
-        if (name != null) workspace.listings[source] = FileListing(name, meta.size)
+        val known = workspace.listings[source]
+        workspace.listings[source] = FileListing(name ?: known?.name, meta.size ?: known?.size, meta.mime ?: known?.mime)
         RecentFiles.post(context) { describe(uri, name, meta.size, meta.mime) }
     }
 
@@ -289,7 +290,10 @@ internal class FileOperations(
                 throw cancelled
             } catch (_: Exception) {
                 message = R.string.files_unreadable
-            } finally { hashJob = null }
+            } finally {
+                // A cancelled job can finish after its successor has started.
+                if (hashJob === coroutineContext[Job]) hashJob = null
+            }
         }
     }
 

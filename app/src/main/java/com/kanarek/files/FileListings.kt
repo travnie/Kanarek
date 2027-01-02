@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
-internal data class FileListing(val name: String?, val size: Long?)
+internal data class FileListing(val name: String?, val size: Long?, val mime: String? = null)
 
 /** Names and sizes for list rows. A stalled provider delays others only until its timeout. */
 internal object FileListings {

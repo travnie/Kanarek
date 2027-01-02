@@ -36,6 +36,8 @@ internal data class NativeInspection(
 internal object NativeFiles {
     /** [FileMetadata.name] when the provider gave none. */
     const val UNNAMED = "document"
+    private const val BIDI_CONTROLS =
+        "\u061C\u200E\u200F\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069"
     private const val LOADING_POLL_MS = 250L
     private const val LOADING_TIMEOUT_NANOS = 8_000_000_000L
 
@@ -99,7 +101,8 @@ internal object NativeFiles {
         }
         return FileListing(
             name?.substringAfterLast('/')?.substringAfterLast('\\')
-                ?.filterNot { it.isISOControl() }?.take(150)?.ifBlank { null },
+                // Direction overrides can make a name look like it has another extension.
+                ?.filterNot { it.isISOControl() || it in BIDI_CONTROLS }?.take(150)?.ifBlank { null },
             size,
         )
     }

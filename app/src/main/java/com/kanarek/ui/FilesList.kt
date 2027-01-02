@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,10 +76,9 @@ internal fun fileTag(name: String?, type: FileType): String =
 
 @Composable
 internal fun FilesList(
-    groups: FileGroups,
+    groups: FileGroups<FileEntry>,
     filter: FileFilter,
     onFilter: (FileFilter) -> Unit,
-    now: Long,
     busy: Boolean,
     onOpen: (FileEntry) -> Unit,
     onRemove: (FileEntry) -> Unit,
@@ -105,8 +105,8 @@ internal fun FilesList(
             }
         }
         item { status() }
-        group(R.string.files_today, groups.today, today = true, now, busy, onOpen, onRemove)
-        group(R.string.files_earlier, groups.earlier, today = false, now, busy, onOpen, onRemove)
+        group(R.string.files_today, groups.today, today = true, busy, onOpen, onRemove)
+        group(R.string.files_earlier, groups.earlier, today = false, busy, onOpen, onRemove)
         item {
             if (groups.isEmpty) {
                 Text(
@@ -135,7 +135,6 @@ private fun LazyListScope.group(
     title: Int,
     entries: List<FileEntry>,
     today: Boolean,
-    now: Long,
     busy: Boolean,
     onOpen: (FileEntry) -> Unit,
     onRemove: (FileEntry) -> Unit,
@@ -155,7 +154,8 @@ private fun LazyListScope.group(
             shape = MaterialTheme.shapes.extraLarge,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
-            entries.forEach { FileRow(it, today, now, busy, { onOpen(it) }, { onRemove(it) }) }
+            // Keyed, so an open menu stays with its file when rows are added or reordered.
+            entries.forEach { key(it.key) { FileRow(it, today, busy, { onOpen(it) }, { onRemove(it) }) } }
         }
     }
 }
@@ -164,7 +164,6 @@ private fun LazyListScope.group(
 private fun FileRow(
     entry: FileEntry,
     today: Boolean,
-    now: Long,
     busy: Boolean,
     onOpen: () -> Unit,
     onRemove: () -> Unit,

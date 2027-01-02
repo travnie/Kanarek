@@ -164,7 +164,7 @@ class ScreenshotTest {
     private fun list(name: String, filter: FileFilter = FileFilter.ALL, fontScale: Float = 1f) =
         draw(name, fontScale) {
             FilesList(
-                FileEntries.group(sample, filter, now, ZoneOffset.UTC), filter, {}, now, busy = false,
+                FileEntries.group(sample, filter, now, ZoneOffset.UTC), filter, {}, busy = false,
                 onOpen = {}, onRemove = {}, onClear = {},
             )
         }
@@ -178,7 +178,7 @@ class ScreenshotTest {
         }
         FilesListScaffold(canOpen = true, snackbar, onMenu = {}, onCodebench = {}, onOpen = {}) { padding ->
             FilesList(
-                FileEntries.group(sample, FileFilter.ALL, now, ZoneOffset.UTC), FileFilter.ALL, {}, now,
+                FileEntries.group(sample, FileFilter.ALL, now, ZoneOffset.UTC), FileFilter.ALL, {},
                 busy = false, onOpen = {}, onRemove = {}, onClear = {},
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
