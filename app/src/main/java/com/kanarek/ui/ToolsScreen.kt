@@ -424,8 +424,7 @@ private fun ToolsDialogs(
             R.string.close,
         ) { state.modeNotice = null }
     }
-    if (!showIncoming) return
-    inboundFile?.takeIf { it.id != state.processingFileId }?.let { source ->
+    inboundFile?.takeIf { showIncoming }?.takeIf { it.id != state.processingFileId }?.let { source ->
         BenchIncomingDialog(source, bundledBenches, onFileHandled, actions::selectFileTarget, onNativeFiles)
     }
     if (state.openingFile) {

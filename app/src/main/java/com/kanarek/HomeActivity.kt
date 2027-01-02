@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -240,16 +243,22 @@ private fun HomeShell(
     LaunchedEffect(pagerState.currentPage) { onPageChanged(pagerState.currentPage) }
 
     // External page requests (widget deep-link via onNewIntent) steer the pager.
-    LaunchedEffect(requestedPage, pageRequest, pendingScanRequest, inboundFile?.id) {
-        // A second Tile tap may target Files while requestedPage already equals PAGE_FILES.
+    LaunchedEffect(requestedPage, pageRequest, inboundFile?.id) {
         if (pagerState.currentPage != requestedPage) pagerState.animateScrollToPage(requestedPage)
     }
 
     // A notification or widget asks for a page: uncover it. The scan tile asks for Files and
     // wants Codebench on top, so that request leaves an open Bench alone.
     LaunchedEffect(pageRequest) {
-        if (pageRequest > 0 && requestedPage != HomeActivity.PAGE_FILES && benches.isOpen) benches.close()
+        if (pageRequest == 0 || requestedPage == HomeActivity.PAGE_FILES) return@LaunchedEffect
+        if (benches.isOpen) benches.close()
+        // A scan nobody picked up must not bring Codebench back over the page just asked for.
+        if (pendingScanRequest > 0) onScanRequestConsumed(pendingScanRequest)
     }
+
+    // Keyboard and D-pad must not reach what a Bench covers.
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(benches.isOpen) { if (benches.isOpen) focusManager.clearFocus() }
 
     fun goTo(page: Int) {
         scope.launch {
@@ -261,6 +270,7 @@ private fun HomeShell(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        modifier = Modifier.focusProperties { onEnter = { if (benches.isOpen) cancelFocusChange() } }.focusGroup(),
         // Edge swipes belong to the pager; the drawer opens via the hamburger only
         // (and can still be swiped shut once open).
         gesturesEnabled = drawerState.isOpen,
