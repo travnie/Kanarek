@@ -201,19 +201,25 @@ class PlayerWidgetProvider : AppWidgetProvider() {
                     else -> R.string.action_play
                 }
             setContentDescription(R.id.player_play_pause, context.getString(actionDescription))
-            setOnClickPendingIntent(
-                R.id.player_play_pause,
-                widgetActionIntent(context, appWidgetId, ACTION_TOGGLE),
-            )
+            // With nothing to play, a foreground service could not start playback and would crash
+            // the app: open it instead, where stations are added.
+            fun action(name: String) =
+                if (state.station == null) {
+                    openAppIntent(context, appWidgetId)
+                } else {
+                    widgetActionIntent(context, appWidgetId, name)
+                }
+            // Set in both states: a launcher may reapply these views onto the previous ones.
+            val open = context.getString(R.string.player_widget_open_to_add).takeIf { state.station == null }
+            open?.let { setContentDescription(R.id.player_play_pause, it) }
             if (sizeClass != WidgetSizeClass.COMPACT) {
-                setOnClickPendingIntent(
-                    R.id.player_next,
-                    widgetActionIntent(context, appWidgetId, ACTION_NEXT),
-                )
-                setOnClickPendingIntent(
-                    R.id.player_prev,
-                    widgetActionIntent(context, appWidgetId, ACTION_PREV),
-                )
+                setContentDescription(R.id.player_next, open ?: context.getString(R.string.action_next))
+                setContentDescription(R.id.player_prev, open ?: context.getString(R.string.action_previous))
+            }
+            setOnClickPendingIntent(R.id.player_play_pause, action(ACTION_TOGGLE))
+            if (sizeClass != WidgetSizeClass.COMPACT) {
+                setOnClickPendingIntent(R.id.player_next, action(ACTION_NEXT))
+                setOnClickPendingIntent(R.id.player_prev, action(ACTION_PREV))
             }
         }
 

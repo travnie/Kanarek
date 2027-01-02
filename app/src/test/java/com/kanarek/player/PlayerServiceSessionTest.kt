@@ -1,12 +1,15 @@
 package com.kanarek.player
 
+import android.content.Intent
 import android.os.Looper
 import androidx.media3.session.MediaSession
 import com.kanarek.data.Station
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -59,4 +62,90 @@ class PlayerServiceSessionTest {
         }
         controller.destroy()
     }
+
+    @Test
+    fun widgetNextAndPreviousPlayTheNeighbour() = withService { service, session ->
+        for ((action, expected) in listOf(PlayerService.ACTION_NEXT to "3", PlayerService.ACTION_PREV to "1")) {
+            setPausedPlaylist(service, threeStations, startId = "2")
+            assertFalse(session.player.playWhenReady)
+
+            tapWidget(service, action)
+
+            assertTrue("widget skip must start playback", session.player.playWhenReady)
+            assertEquals(expected, session.player.currentMediaItem?.mediaId)
+            assertEquals(listOf(session), service.sessions)
+        }
+    }
+
+    @Test
+    fun widgetSkipsAtListEndsStayAndPlay() = withService { service, session ->
+        for ((action, end) in listOf(PlayerService.ACTION_NEXT to "3", PlayerService.ACTION_PREV to "1")) {
+            setPausedPlaylist(service, threeStations, startId = end)
+
+            tapWidget(service, action)
+
+            assertTrue(session.player.playWhenReady)
+            assertEquals(end, session.player.currentMediaItem?.mediaId)
+        }
+    }
+
+    @Test
+    fun uiNextOnPausedPlaylistStaysPaused() = withService { service, session ->
+        setPausedPlaylist(service, threeStations, startId = "1")
+
+        service.next()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse("UI skip must keep the paused state", session.player.playWhenReady)
+        assertEquals("2", session.player.currentMediaItem?.mediaId)
+    }
+
+    private val threeStations get() = listOf(station("1"), station("2"), station("3"))
+
+    private fun withService(block: (PlayerService, MediaSession) -> Unit) {
+        val controller = Robolectric.buildService(PlayerService::class.java).create()
+        val service = controller.get()
+        awaitRestore(service)
+        block(service, ReflectionHelpers.getField(service, "session"))
+        controller.destroy()
+    }
+
+    private fun tapWidget(
+        service: PlayerService,
+        action: String,
+    ) {
+        service.onStartCommand(widgetAction(service, action), 0, 1)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun awaitRestore(service: PlayerService) {
+        val job = ReflectionHelpers.getField<Job>(service, "restoreJob")
+        repeat(500) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (job.isCompleted) return
+            Thread.sleep(10)
+        }
+        fail("startup restore did not finish")
+    }
+
+    private fun station(id: String) = Station(id, "Station $id", "https://example.com/$id")
+
+    private fun setPausedPlaylist(
+        service: PlayerService,
+        stations: List<Station>,
+        startId: String,
+    ) {
+        ReflectionHelpers.callInstanceMethod<Unit>(
+            service,
+            "setPlaylistInternal",
+            ClassParameter.from(List::class.java, stations),
+            ClassParameter.from(String::class.java, startId),
+            ClassParameter.from(Boolean::class.javaPrimitiveType, false),
+        )
+    }
+
+    private fun widgetAction(
+        service: PlayerService,
+        action: String,
+    ): Intent = PlayerActionAuth.attach(service, Intent(service, PlayerService::class.java).setAction(action))
 }

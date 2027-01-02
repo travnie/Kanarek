@@ -130,6 +130,7 @@ class PlayerService : MediaSessionService() {
     private lateinit var playerListener: Player.Listener
     private val failureMachine = PlayerFailureMachine()
     private var retryJob: Job? = null
+    private var restoreJob: Job? = null
     private var retryGeneration = 0L
 
     /** A flaky stream can briefly reach isPlaying/STATE_READY before failing again. Only clearing
@@ -265,7 +266,7 @@ class PlayerService : MediaSessionService() {
                 switchTo(cast ?: player)
             }
 
-        scope.launch {
+        restoreJob = scope.launch {
             val stations = settings.stationsNow()
             if (stations.isNotEmpty()) {
                 if (activePlayer === player) {
@@ -327,8 +328,8 @@ class PlayerService : MediaSessionService() {
     ): Int {
         when (intent?.action) {
             ACTION_TOGGLE -> if (PlayerActionAuth.accepts(this, intent)) togglePlayPause()
-            ACTION_NEXT -> if (PlayerActionAuth.accepts(this, intent)) next()
-            ACTION_PREV -> if (PlayerActionAuth.accepts(this, intent)) previous()
+            ACTION_NEXT -> if (PlayerActionAuth.accepts(this, intent)) skipFromWidget(forward = true)
+            ACTION_PREV -> if (PlayerActionAuth.accepts(this, intent)) skipFromWidget(forward = false)
             ACTION_CLOSE -> if (PlayerActionAuth.accepts(this, intent)) close()
         }
         return super.onStartCommand(intent, flags, startId)
@@ -403,6 +404,33 @@ class PlayerService : MediaSessionService() {
         resetFailure()
         activePlayer.seekToPreviousMediaItem()
         activePlayer.prepare()
+    }
+
+    /** Widget Next/Previous. Unlike [next]/[previous] from the app UI these always start playback:
+     *  the widget uses startForegroundService, and Android kills the app if the service never
+     *  reaches the foreground. */
+    private fun skipFromWidget(forward: Boolean) {
+        scope.launch {
+            // A cold service is still restoring its playlist; a second load would race it.
+            restoreJob?.join()
+            // Still empty with stations saved, e.g. restored from a backup since.
+            if (activePlayer.mediaItemCount == 0) {
+                val stations = settings.stationsNow()
+                val startId = settings.lastStationIdNow()
+                // A cast receiver's queue may not be in the timeline yet: never overwrite it.
+                if (activePlayer === player && player.mediaItemCount == 0) {
+                    setPlaylistInternal(stations, startId, autoplay = false)
+                }
+            }
+            if (activePlayer.mediaItemCount > 0) skipLoaded(forward)
+        }
+    }
+
+    private fun skipLoaded(forward: Boolean) {
+        resetFailure()
+        if (forward) activePlayer.seekToNextMediaItem() else activePlayer.seekToPreviousMediaItem()
+        activePlayer.prepare()
+        activePlayer.playWhenReady = true
     }
 
     /** Detach the video surface right now, synchronously - call this *before* triggering an
