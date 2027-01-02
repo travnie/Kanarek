@@ -71,6 +71,19 @@ class FileTypesTest {
         assertEquals(FileCategory.DOCUMENT, FileType.OPML.category)
     }
 
+    @Test fun xmlMimesLetTheExtensionFindOpml() {
+        for (mime in listOf("text/xml", "application/xml", "text/x-opml+xml")) {
+            assertEquals(FileType.OPML, FileTypes.of("subscriptions.opml", mime), "mime=$mime")
+        }
+        assertEquals(FileType.TEXT, FileTypes.of("feed", "application/xml"))
+        assertEquals(FileType.TEXT, FileTypes.of("data", "application/json"))
+    }
+
+    @Test fun officeDocumentsDetectedAsZipStayDocuments() {
+        assertEquals(FileType.TEXT, FileTypes.of("letter.docx", "application/zip"))
+        assertEquals(FileType.ARCHIVE, FileTypes.of("bundle.zip", "application/zip"))
+    }
+
     @Test fun officeDocumentsAreText() {
         assertEquals(FileType.TEXT, FileTypes.of("letter.docx", null))
         assertEquals(FileType.TEXT, FileTypes.of("sheet.xlsx", "application/octet-stream"))

@@ -19,27 +19,31 @@ enum class FileType(val category: FileCategory) {
  * Best-effort classification of a file picked through an untrusted Android document provider.
  * Either input may be null, wrong, upper-case, carry MIME parameters or be very long.
  *
- * Precedence: a recognized specific MIME decides; a missing, generic (null, blank,
- * `application/octet-stream`, `*/*`, `text/plain`) or unrecognized MIME lets the file name
- * extension decide. `text/plain` with an unknown extension is [FileType.TEXT], anything else
- * unknown is [FileType.OTHER].
+ * Precedence: a recognized specific MIME decides; a missing, generic (blank, octet-stream,
+ * wildcard, plain text, XML) or unrecognized MIME lets the file name extension decide. Plain
+ * text or XML with an unknown extension is [FileType.TEXT], anything else unknown is
+ * [FileType.OTHER].
  */
 object FileTypes {
     fun of(name: String?, mime: String?): FileType {
         val normalized = normalizeMime(mime)
+        // Header detection sees office documents as the ZIP containers they are.
+        if (normalized == "application/zip" && extensionOf(name) in ZIP_DOCUMENTS) return FileType.TEXT
         if (normalized != null && normalized !in GENERIC_MIMES) {
             mimeType(normalized)?.let { return it }
         }
         extensionOf(name)?.let { ext -> EXTENSION_TYPES[ext]?.let { return it } }
-        return if (normalized == "text/plain") FileType.TEXT else FileType.OTHER
+        return if (normalized in TEXT_MIMES) FileType.TEXT else FileType.OTHER
     }
 
     /** MIMEs that carry no type information, so the extension decides. */
-    private val GENERIC_MIMES = setOf("application/octet-stream", "*/*", "text/plain")
+    private val TEXT_MIMES = setOf("text/plain", "text/xml", "application/xml")
+    private val GENERIC_MIMES = TEXT_MIMES + setOf("application/octet-stream", "*/*")
+    private val ZIP_DOCUMENTS = setOf("docx", "xlsx", "pptx", "odt", "ods", "odp")
 
     /**
      * Exact MIME matches, checked before the prefix rules below: M3U playlists are reported as
-     * `audio/*` or `application/*` but are playlists, not audio.
+     * audio or application types but are playlists, not audio.
      */
     private val MIME_TYPES = mapOf(
         "application/pdf" to FileType.PDF,
@@ -50,6 +54,8 @@ object FileTypes {
         "application/vnd.apple.mpegurl" to FileType.PLAYLIST,
         "text/opml" to FileType.OPML,
         "text/x-opml" to FileType.OPML,
+        "text/x-opml+xml" to FileType.OPML,
+        "application/json" to FileType.TEXT,
         "application/zip" to FileType.ARCHIVE,
         "application/gzip" to FileType.ARCHIVE,
         "application/x-gzip" to FileType.ARCHIVE,
