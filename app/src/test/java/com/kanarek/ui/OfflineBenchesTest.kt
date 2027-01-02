@@ -94,6 +94,7 @@ class OfflineBenchesTest {
     }
 
     @Test fun eachBenchHasSeparateStorageOrigin() {
+        assertFalse(OfflineBenches.origin(BenchKind.CODE) == OfflineBenches.origin(BenchKind.STREAM))
     }
 
     @Test fun onlyExistingRestrictedBackendIsAllowed() {
