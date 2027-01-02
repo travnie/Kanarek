@@ -5,11 +5,13 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.ActivityResult
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.kanarek.R
+import com.kanarek.files.FileListing
+import com.kanarek.files.FileListings
 import com.kanarek.files.IncomingBenchFile
 import com.kanarek.files.IncomingBenchFiles
 import com.kanarek.files.MAX_WORKSPACE_FILES
@@ -58,6 +63,8 @@ internal class FilesWorkspace(
 ) {
     // Shared text stays in memory; no document content in saved-instance bundles.
     private var inlineFiles by mutableStateOf<List<NativeFile>>(emptyList())
+    // Provider names are session-only too.
+    val listings = mutableStateMapOf<NativeFile, FileListing>()
     var unfinishedExport by exportPending
     val hasPendingExport get() = pendingSourceKey.value != null
     var revision by mutableStateOf(0)
@@ -82,6 +89,8 @@ internal class FilesWorkspace(
 
     fun add(source: IncomingBenchFile): Boolean {
         source.inlineText?.let {
+            // One row per delivery: list keys must stay unique.
+            if (inlineFiles.any { file -> file.inlineId == source.id }) return true
             if (savedUris.value.size + inlineFiles.size >= MAX_WORKSPACE_FILES) return false
             if (inlineFiles.sumOf { file -> file.inlineText?.encodeToByteArray()?.size ?: 0 } +
                 it.encodeToByteArray().size > IncomingBenchFiles.MAX_PREVIEW_BYTES) return false
@@ -103,6 +112,7 @@ internal class FilesWorkspace(
         if (source.uri == null) inlineFiles = inlineFiles.filterNot { it == source }
         else savedUris.value = ArrayList(savedUris.value.filterNot { it == source.uri.toString() })
         if (selectedKey.value == key(source)) selectedKey.value = null
+        listings.remove(source)
     }
 
     fun beginExport(source: NativeFile) {
@@ -120,9 +130,10 @@ internal class FilesWorkspace(
         savedUris.value = arrayListOf()
         selectedKey.value = null
         inlineFiles = emptyList()
+        listings.clear()
     }
 
-    private fun key(source: NativeFile): String = source.uri?.toString() ?: "shared-text:${source.inlineId}"
+    fun key(source: NativeFile): String = source.uri?.toString() ?: "shared-text:${source.inlineId}"
 }
 
 @Composable
@@ -303,6 +314,13 @@ internal fun NativeFilesScreen(workspace: FilesWorkspace, modifier: Modifier, on
     BackHandler { if (operations.running) operations.cancel() else onExit() }
 
     LaunchedEffect(source, workspace.revision) { operations.inspect(source, workspace.revision) }
+    val sources = workspace.sources
+    LaunchedEffect(sources, workspace.revision) {
+        FileListings.load(
+            sources.filterNot { it in workspace.listings },
+            { uri, signal -> NativeFiles.openable(context.contentResolver, uri, signal) },
+        ) { file, listing -> workspace.listings[file] = listing }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), operations::receiveFiles)
     val save = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult(), operations::receiveSave)
     LazyColumn(
@@ -320,10 +338,11 @@ internal fun NativeFilesScreen(workspace: FilesWorkspace, modifier: Modifier, on
                 }
             }
         }
-        items(workspace.sources) { file ->
+        items(sources, key = { "work:" + workspace.key(it) }) { file ->
+            val listing = workspace.listings[file]
             FileRow(
-                file, file == source, inspection?.metadata?.name?.takeIf { file == source },
-                operations.busy, { workspace.select(file) }, { workspace.remove(file) },
+                file, file == source, inspection?.metadata?.name?.takeIf { file == source } ?: listing?.name,
+                listing?.size, operations.busy, { workspace.select(file) }, { workspace.remove(file) },
             )
         }
         operations.message?.let { item { Text(stringResource(it), color = MaterialTheme.colorScheme.onSurfaceVariant) } }
@@ -354,6 +373,7 @@ private fun FileRow(
     file: NativeFile,
     selected: Boolean,
     name: String?,
+    size: Long?,
     busy: Boolean,
     onSelect: () -> Unit,
     onRemove: () -> Unit,
@@ -362,7 +382,16 @@ private fun FileRow(
         TextButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = onSelect) {
             val label = name ?: file.uri?.lastPathSegment?.substringAfterLast('/')?.filterNot { it.isISOControl() }?.take(100)
                 ?: stringResource(R.string.files_shared_text) + " · ${file.inlineId}"
-            Text(label, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            Column(Modifier.fillMaxWidth()) {
+                Text(label, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                size?.let {
+                    Text(
+                        Formatter.formatShortFileSize(LocalContext.current, it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         TextButton(enabled = !busy, onClick = onRemove) { Text(stringResource(R.string.files_remove)) }
     }

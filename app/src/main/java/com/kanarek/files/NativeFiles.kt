@@ -2,6 +2,7 @@ package com.kanarek.files
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -51,10 +52,21 @@ internal object NativeFiles {
         source.inlineText?.let { return FileMetadata("shared-text.txt", "text/plain", it.encodeToByteArray().size.toLong()) }
         val uri = requireNotNull(source.uri)
         require(allowed(uri))
+        val listing = openable(resolver, uri, null)
+        return FileMetadata(
+            listing.name ?: "document",
+            runCatching { resolver.getType(uri) }.getOrNull()?.take(100), listing.size,
+        )
+    }
+
+    /** Provider-reported name and size; either is null when the provider does not say. */
+    fun openable(resolver: ContentResolver, uri: Uri, signal: CancellationSignal?): FileListing {
+        require(allowed(uri))
         var name: String? = null
         var size: Long? = null
-        runCatching { resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
-            ?.use { cursor ->
+        runCatching {
+            val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+            resolver.query(uri, columns, null, null, null, signal)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val n = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     val s = cursor.getColumnIndex(OpenableColumns.SIZE)
@@ -63,10 +75,10 @@ internal object NativeFiles {
                 }
             }
         }
-        return FileMetadata(
-            (name ?: "document").substringAfterLast('/').substringAfterLast('\\')
-                .filterNot { it.isISOControl() }.take(150).ifBlank { "document" },
-            runCatching { resolver.getType(uri) }.getOrNull()?.take(100), size,
+        return FileListing(
+            name?.substringAfterLast('/')?.substringAfterLast('\\')
+                ?.filterNot { it.isISOControl() }?.take(150)?.ifBlank { null },
+            size,
         )
     }
 
